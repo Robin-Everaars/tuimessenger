@@ -163,9 +163,9 @@ keybind = shift+enter=text:\n
 
 ## Keep the backend running
 
-tuimessenger's backend (the bridges to WhatsApp, Telegram, Slack and Instagram) runs inside the app by default, so it
-stops when you quit. To keep your networks connected all the time, and keep the app running even if a bridge ever
-crashes, run it as a background service:
+tuimessenger's backend (the bridges to WhatsApp, Telegram, Slack, Instagram and Messenger) runs inside the app by
+default, so it stops when you quit. To keep your networks connected all the time, and keep the app running even if a
+bridge ever crashes, run it as a background service:
 
 ```sh
 tuimessenger service install    # a launchd agent on macOS, a systemd user unit on Linux
