@@ -163,10 +163,10 @@ func CollectCookies(ctx context.Context, browser string, params *bridgev2.LoginC
 	// Say what was missing, so a login that never finishes can be told apart from one on an unexpected page.
 	where := fmt.Sprintf("missing %s; tabs: %s", strings.Join(missingFields(params.Fields, found), ", "), strings.Join(tabs, " "))
 	switch {
+	case ctx.Err() != nil: // first: the caller's deadline also shows as browserCtx's DeadlineExceeded
+		return nil, fmt.Errorf("login cancelled (%s)", where)
 	case errors.Is(browserCtx.Err(), context.DeadlineExceeded):
 		return nil, fmt.Errorf("gave up waiting for the login after 10 minutes (%s)", where)
-	case ctx.Err() != nil:
-		return nil, fmt.Errorf("login cancelled (%s)", where)
 	}
 	return nil, fmt.Errorf("the browser was closed before logging in (%s)", where)
 }

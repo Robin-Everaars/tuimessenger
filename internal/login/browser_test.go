@@ -240,10 +240,30 @@ func TestUnfinishedLoginSaysWhy(t *testing.T) {
 	srv := probeSite(t)
 	params := &bridgev2.LoginCookiesParams{URL: srv.URL + "/login", WaitForURLPattern: "/never$",
 		Fields: []bridgev2.LoginCookieField{cookieField("sessionid"), cookieField("c_user")}}
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
+	// You give up (Esc) once you're partway: a check has seen one cookie but not the other.
+	afterPoll = func(_ context.Context, values map[string]string) {
+		if values["sessionid"] != "" {
+			cancel()
+		}
+	}
+	t.Cleanup(func() { afterPoll = nil })
 	_, err := CollectCookies(ctx, browser, params, io.Discard)
-	if err == nil || !strings.Contains(err.Error(), "missing c_user;") || !strings.Contains(err.Error(), srv.URL+"/done") {
+	if err == nil || !strings.HasPrefix(err.Error(), "login cancelled (missing c_user; tabs: "+srv.URL+"/") {
+		t.Errorf("error: %v", err)
+	}
+}
+
+// A caller's deadline ending the login is "cancelled", not the 10-minute timeout (both show as DeadlineExceeded).
+func TestCallerDeadlineIsNotTheLoginTimeout(t *testing.T) {
+	browser := headlessBrowser(t)
+	srv := probeSite(t)
+	params := &bridgev2.LoginCookiesParams{URL: srv.URL + "/login", WaitForURLPattern: "/never$",
+		Fields: []bridgev2.LoginCookieField{cookieField("c_user")}}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if _, err := CollectCookies(ctx, browser, params, io.Discard); err == nil || !strings.HasPrefix(err.Error(), "login cancelled (") {
 		t.Errorf("error: %v", err)
 	}
 }
