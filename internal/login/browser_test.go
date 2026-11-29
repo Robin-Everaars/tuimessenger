@@ -250,7 +250,7 @@ func TestUnfinishedLoginSaysWhy(t *testing.T) {
 	}
 	t.Cleanup(func() { afterPoll = nil })
 	_, err := CollectCookies(ctx, browser, params, io.Discard)
-	if err == nil || !strings.HasPrefix(err.Error(), "login cancelled (missing c_user; tabs: "+srv.URL+"/") {
+	if err == nil || !strings.HasPrefix(err.Error(), "login cancelled (missing c_user; tabs: ") || !strings.Contains(err.Error(), srv.URL+"/") {
 		t.Errorf("error: %v", err)
 	}
 }
@@ -265,5 +265,30 @@ func TestCallerDeadlineIsNotTheLoginTimeout(t *testing.T) {
 	defer cancel()
 	if _, err := CollectCookies(ctx, browser, params, io.Discard); err == nil || !strings.HasPrefix(err.Error(), "login cancelled (") {
 		t.Errorf("error: %v", err)
+	}
+}
+
+// The browser's startup tab can show up after the login tab opened (a slow start): it's closed and never reported,
+// so it can't keep a login "open" after you closed the login tab.
+func TestStrayBlankTabIsClosed(t *testing.T) {
+	browser := headlessBrowser(t)
+	srv := probeSite(t)
+	params := &bridgev2.LoginCookiesParams{URL: srv.URL + "/login", WaitForURLPattern: "/never$",
+		Fields: []bridgev2.LoginCookieField{cookieField("c_user")}}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	checks := 0
+	afterPoll = func(ctx context.Context, _ map[string]string) {
+		switch checks++; checks {
+		case 1: // a late startup tab
+			_, _ = chromedp.CallBrowser(ctx, target.CreateTarget, target.CreateTargetParams{URL: "about:blank"})
+		case 3:
+			cancel()
+		}
+	}
+	t.Cleanup(func() { afterPoll = nil })
+	_, err := CollectCookies(ctx, browser, params, io.Discard)
+	if err == nil || strings.Contains(err.Error(), "about:blank") || !strings.Contains(err.Error(), srv.URL+"/") {
+		t.Errorf("error: %v (the stray blank tab should be closed and not listed)", err)
 	}
 }

@@ -121,7 +121,7 @@ func CollectCookies(ctx context.Context, browser string, params *bridgev2.LoginC
 	browserCtx, cancelTimeout := context.WithTimeout(browserCtx, browserLoginTimeout)
 	defer cancelTimeout()
 
-	var w watcher = handsOff{}
+	var w watcher = &handsOff{}
 	if needsPage(params) {
 		w = attached{}
 	}
@@ -211,9 +211,11 @@ func needsPage(params *bridgev2.LoginCookiesParams) bool {
 
 // handsOff never attaches to the page: it only asks the browser for its cookies and tabs. Attaching turns on
 // debugging inside the page, which bot checks (Meta's) detect, and then their captchas never let you in.
-type handsOff struct{}
+type handsOff struct {
+	created target.ID // the login tab
+}
 
-func (handsOff) open(ctx context.Context, params *bridgev2.LoginCookiesParams) error {
+func (h *handsOff) open(ctx context.Context, params *bridgev2.LoginCookiesParams) error {
 	if len(params.InitialCookies) > 0 {
 		cookies := make([]*network.CookieParam, 0, len(params.InitialCookies))
 		for _, c := range params.InitialCookies {
@@ -229,29 +231,26 @@ func (handsOff) open(ctx context.Context, params *bridgev2.LoginCookiesParams) e
 			return fmt.Errorf("failed to continue the earlier login: %w", err)
 		}
 	}
-	blank, err := chromedp.CallBrowser(ctx, target.GetTargets, target.GetTargetsParams{})
-	if err != nil {
-		return fmt.Errorf("failed to open the browser: %w", err)
-	}
 	created, err := chromedp.CallBrowser(ctx, target.CreateTarget, target.CreateTargetParams{URL: params.URL})
 	if err != nil {
 		return fmt.Errorf("failed to open %s: %w", params.URL, err)
 	}
-	for _, t := range blank.TargetInfos {
-		if t.Type == "page" && t.TargetID != created.TargetID {
-			_, _ = chromedp.CallBrowser(ctx, target.CloseTarget, target.CloseTargetParams{TargetID: t.TargetID})
-		}
-	}
+	h.created = created.TargetID
 	return nil
 }
 
-func (handsOff) poll(ctx context.Context, params *bridgev2.LoginCookiesParams, urlPattern *regexp.Regexp) (pollState, error) {
+func (h *handsOff) poll(ctx context.Context, params *bridgev2.LoginCookiesParams, urlPattern *regexp.Regexp) (pollState, error) {
 	tabs, err := chromedp.CallBrowser(ctx, target.GetTargets, target.GetTargetsParams{})
 	if err != nil {
 		return pollState{}, err
 	}
 	st := pollState{atURL: urlPattern == nil}
 	for _, t := range tabs.TargetInfos {
+		// The browser's startup tab can appear after the login tab opened (slow start); close it whenever it does.
+		if t.Type == "page" && t.URL == "about:blank" && t.TargetID != h.created {
+			_, _ = chromedp.CallBrowser(ctx, target.CloseTarget, target.CloseTargetParams{TargetID: t.TargetID})
+			continue
+		}
 		if t.Type == "page" {
 			st.open = true
 			st.urls = append(st.urls, t.URL)
