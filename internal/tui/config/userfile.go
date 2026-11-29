@@ -16,8 +16,9 @@ import (
 	"github.com/whyyor/tuimessenger/internal/tui/themes"
 )
 
-// UserFileName is your settings file: theme, colours, preferences and keys. tuimessenger only reads it (apart from
-// writing a commented template when there's none), so it can live in your dotfiles.
+// UserFileName is your settings file: theme, colours, preferences and keys. tuimessenger writes it only to create a
+// commented template when there's none, and to update a line you set when you change that setting in Ctrl+p, so it
+// can live in your dotfiles.
 const UserFileName = "tuimessenger.yaml"
 
 // SchemaURL is the JSON Schema editors use to check and complete tuimessenger.yaml.
@@ -65,9 +66,14 @@ var ColorOptions = []Option{
 	{Key: "sidebar_selection", Default: "#f92672", Doc: "The selected chat in the sidebar."},
 	{Key: "sidebar_selection_text", Default: "#fff1f3", Doc: "Text of the selected chat."},
 	{Key: "panel", Default: "#0e0e13", Doc: "Background of Ctrl+k, Ctrl+p and other popups."},
+	{Key: "pane_background", Default: "#16161d", Doc: "Background of the panels (enable_panels): chat list, member list, message box (other themes: a step from background toward text)."},
+	{Key: "message_background", Default: "#22222c", Doc: "Background of others' messages (other themes: a step further toward text)."},
+	{Key: "own_message_background", Default: "#2b2a3f", Doc: "Background of your messages (other themes: a step from background toward accent)."},
 	{Key: "selection_bar", Default: "#1f1f28", Doc: "The selected row in Ctrl+k and Ctrl+p."},
 	{Key: "border", Default: "#54546d", Doc: "Popup borders."},
 	{Key: "dim_text", Default: "#8a8a94", Doc: "Status line, details and aliases."},
+	{Key: "tick", Default: "#8a8a94", Follows: "dim_text", Doc: "Ticks on your messages: sent ✓, delivered ✓✓ and on its way ◌."},
+	{Key: "tick_read", Default: "#3a9bff", Doc: "Ticks on your messages the other side has seen ✓✓."},
 	{Key: "bar_text", Default: "#c8c9c5", Doc: "Text in bars and popups."},
 	{Key: "switcher_pill", Default: "#f92672", Follows: "sidebar_selection", Doc: "Ctrl+k's title pill and its ▌."},
 	{Key: "switcher_pill_text", Default: "#fff1f3", Follows: "sidebar_selection_text", Doc: "Text on Ctrl+k's pill."},
@@ -426,7 +432,8 @@ func sameKey(a, b string) bool {
 func Template() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# yaml-language-server: $schema=%s\n", SchemaURL)
-	b.WriteString("# tuimessenger settings. tuimessenger only reads this file, so it can live in your dotfiles.\n")
+	b.WriteString("# tuimessenger settings. It can live in your dotfiles: tuimessenger only updates a line you set here\n")
+	b.WriteString("# when you change that setting in Ctrl+p.\n")
 	b.WriteString("# Uncomment a line to change it; restart tuimessenger to apply. Everything: " + DocsURL + "\n")
 	b.WriteString("# Check it with: tuimessenger config\n\n")
 	for _, o := range TopOptions() {

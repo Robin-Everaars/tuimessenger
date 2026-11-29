@@ -1,6 +1,7 @@
 #!/bin/sh
-# Recomputes vendorHash in flake.nix after go.mod/go.sum change (e.g. a Dependabot bump); the flake fails to build
-# with a stale hash. Needs nix with flakes.
+# Recomputes vendorHash in flake.nix after go.mod/go.sum change (e.g. a Dependabot bump) or a new import: vendoring
+# copies only imported packages, so importing another package of a module already in go.mod changes it too. The flake
+# fails to build with a stale hash. Needs nix with flakes.
 set -eu
 cd "$(dirname "$0")/.."
 old=$(sed -n 's/.*vendorHash = "\(sha256-[^"]*\)".*/\1/p' flake.nix)

@@ -3,10 +3,12 @@ package tui
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 
 	"github.com/gdamore/tcell/v2"
 
+	backendconfig "github.com/whyyor/tuimessenger/internal/config"
 	"github.com/whyyor/tuimessenger/internal/tui/config"
 	"github.com/whyyor/tuimessenger/internal/tui/messages"
 	"github.com/whyyor/tuimessenger/internal/tui/messages/html"
@@ -32,9 +34,14 @@ func colorTargets() map[string][]*tcell.Color {
 		"sidebar_selection":      {&ColorSelectionBackground},
 		"sidebar_selection_text": {&ColorSelectionText},
 		"panel":                  {&ColorPanel},
+		"pane_background":        {&ColorPane},
+		"message_background":     {&ColorMessage},
+		"own_message_background": {&ColorOwnMessage},
 		"selection_bar":          {&ColorBarBackground},
 		"border":                 {&ColorBorder},
 		"dim_text":               {&ColorStatusText},
+		"tick":                   {&ColorTick},
+		"tick_read":              {&ColorReadTick},
 		"bar_text":               {&ColorBarText},
 		"switcher_pill":          {&ColorTitlePill},
 		"switcher_pill_text":     {&ColorOnTitlePill},
@@ -67,9 +74,14 @@ var builtinColors = func() map[string]tcell.Color {
 	return out
 }()
 
-// pinnedPrefs are the preference keys tuimessenger.yaml sets; Ctrl+p toggles of those only last until restart.
-// "theme" is there when the file sets the theme.
-var pinnedPrefs = map[string]bool{}
+// pinnedPrefs are the preference keys tuimessenger.yaml sets ("theme" too when it sets the theme); pinnedFiles is
+// the file that set each (the last one read wins), where a Ctrl+p change of that key is written back.
+var (
+	pinnedPrefs = map[string]bool{}
+	pinnedFiles = map[string]string{}
+	// styleConfig is the config the file was applied to, so a Ctrl+p change can be read back from it.
+	styleConfig *config.Config
+)
 
 // userColors are tuimessenger.yaml's colours, kept so a theme change re-applies them on top.
 var userColors = map[string]string{}
@@ -111,7 +123,60 @@ func applyColors(theme themes.Colors, yours map[string]string) {
 			}
 		}
 	}
+	deriveSurfaces(set)
 	rebuildToastColors()
+}
+
+// surfaceShares are the panel and message colours a theme with a solid background gets unless it or you set them:
+// how far each lies from the background toward the text (or the accent), in percent.
+var surfaceShares = []struct {
+	key    string
+	target *tcell.Color
+	share  int
+	accent bool
+}{
+	{"pane_background", &ColorPane, 5, false},
+	{"message_background", &ColorMessage, 11, false},
+	{"own_message_background", &ColorOwnMessage, 18, true},
+}
+
+// deriveSurfaces fits the panels and message cards to the theme's background; with the terminal's own background
+// (the tuimessenger theme) they keep their built-in colours.
+func deriveSurfaces(set map[string]tcell.Color) {
+	if !ColorBackground.Valid() {
+		return
+	}
+	text := ColorText
+	if !text.Valid() {
+		text = tcell.ColorWhite
+		if luminance(ColorBackground) > 0.5 {
+			text = tcell.ColorBlack
+		}
+	}
+	for _, s := range surfaceShares {
+		if _, ok := set[s.key]; ok {
+			continue
+		}
+		toward := text
+		if s.accent {
+			toward = ColorComposerBar
+		}
+		*s.target = mixColor(ColorBackground, toward, s.share)
+	}
+}
+
+// mixColor is a share percent of the way from a to b.
+func mixColor(a, b tcell.Color, share int) tcell.Color {
+	ar, ag, ab := a.TrueColor().RGB()
+	br, bg, bb := b.TrueColor().RGB()
+	mix := func(x, y int32) int32 { return x + (y-x)*int32(share)/100 }
+	return tcell.NewRGBColor(mix(ar, br), mix(ag, bg), mix(ab, bb))
+}
+
+// luminance is a colour's brightness, 0 (black) to 1 (white).
+func luminance(c tcell.Color) float64 {
+	r, g, b := c.TrueColor().RGB()
+	return (0.2126*float64(r) + 0.7152*float64(g) + 0.0722*float64(b)) / 255
 }
 
 // setTheme loads a theme and puts it on screen with your colours on top.
@@ -129,6 +194,7 @@ func setTheme(name string, mode themes.Mode) error {
 // commented template when there's neither, and applies theme, colours, preferences and keys. It returns the
 // problems found (shown as a toast once the UI is up).
 func applyStyleFile(cfg *config.Config) []string {
+	styleConfig = cfg
 	legacy := filepath.Join(cfg.Dir, styleFileName)
 	paths := []string{legacy, config.UserFilePath()}
 	found := false
@@ -150,18 +216,18 @@ func applyStyleFile(cfg *config.Config) []string {
 		}
 		cfg.ApplyKeybindings(uf.Keybindings)
 		for key := range uf.Preferences {
-			pinnedPrefs[key] = true
+			pinnedPrefs[key], pinnedFiles[key] = true, path
 		}
 		for key, value := range uf.Colors {
 			userColors[key] = value
 		}
 		if uf.Set["theme"] {
 			theme = uf.Theme
-			pinnedPrefs["theme"] = true
+			pinnedPrefs["theme"], pinnedFiles["theme"] = true, path
 		}
 		if uf.Set["theme_mode"] {
 			mode = uf.ThemeMode
-			pinnedPrefs["theme_mode"] = true
+			pinnedPrefs["theme_mode"], pinnedFiles["theme_mode"] = true, path
 		}
 	}
 	if !found {
@@ -199,9 +265,60 @@ func rebuildToastColors() {
 	toastColors[toastError] = ColorMonokaiRed
 }
 
-// pinnedNote warns that a Ctrl+p change won't survive a restart.
+// pinnedNote is called after a Ctrl+p change: when tuimessenger.yaml sets that key, the new value is written there
+// too (that one line, comments kept), so the file doesn't undo the change at the next start. Keys the file doesn't
+// set are only saved in terminal.yaml, as before.
 func pinnedNote(key string) {
-	if pinnedPrefs[key] {
-		toasts.Show(toastWarning, "Changed until restart: "+styleFileName+" sets "+key)
+	path := pinnedFiles[key]
+	if path == "" || styleConfig == nil {
+		return
 	}
+	section, value, ok := "preferences", any(nil), false
+	switch key {
+	case "theme":
+		section, value, ok = "", styleConfig.Theme, true
+	case "theme_mode":
+		section, value, ok = "", styleConfig.ThemeMode, true
+	default:
+		value, ok = preferenceValue(styleConfig.Preferences, key)
+	}
+	if !ok {
+		return
+	}
+	// A link into your dotfiles stays a link: write the file it points to.
+	if real, err := filepath.EvalSymlinks(path); err == nil {
+		path = real
+	}
+	var err error
+	switch v := value.(type) {
+	case bool:
+		err = backendconfig.SetBool(path, section, key, v)
+	case string:
+		err = backendconfig.SetString(path, section, key, v)
+	}
+	if err != nil {
+		toasts.Show(toastWarning, "Changed until restart: couldn't update "+styleFileName+" ("+err.Error()+")")
+	}
+}
+
+// preferenceValue is a preference by its tuimessenger.yaml key, as the file spells it: an empty string is the
+// option's readable default ("" → "relative").
+func preferenceValue(prefs config.UserPreferences, key string) (any, bool) {
+	v, t := reflect.ValueOf(prefs), reflect.TypeOf(prefs)
+	for i := range t.NumField() {
+		f := t.Field(i)
+		if strings.Split(f.Tag.Get("yaml"), ",")[0] != key {
+			continue
+		}
+		switch f.Type.Kind() {
+		case reflect.Bool:
+			return v.Field(i).Bool(), true
+		case reflect.String:
+			if s := v.Field(i).String(); s != "" {
+				return s, true
+			}
+			return f.Tag.Get("default"), f.Tag.Get("default") != ""
+		}
+	}
+	return nil, false
 }
