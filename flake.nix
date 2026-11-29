@@ -1,5 +1,5 @@
 {
-  description = "tuimessenger: WhatsApp, Telegram, Slack and Instagram in one terminal app (local bridges, no Matrix server)";
+  description = "tuimessenger: WhatsApp, Telegram, Slack, Instagram and Messenger in one terminal app (local bridges, no Matrix server)";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -26,7 +26,7 @@
           ldflags = [ "-s" "-w" "-X main.version=v${version}+${rev}" ];
           doCheck = false; # CI runs the tests
           meta = {
-            description = "WhatsApp, Telegram, Slack and Instagram in one terminal app";
+            description = "WhatsApp, Telegram, Slack, Instagram and Messenger in one terminal app";
             homepage = "https://github.com/whyyor/tuimessenger";
             license = pkgs.lib.licenses.agpl3Plus;
             mainProgram = "tuimessenger";
