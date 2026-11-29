@@ -54,6 +54,8 @@ var sourceBundles = map[string]string{
 	"slackgo":     "Slack",
 	"instagram":   "Instagram",
 	"instagramgo": "Instagram",
+	"facebook":    "Messenger",
+	"metago":      "Messenger",
 }
 
 // notifierFor returns the terminal-notifier binary to use for a bridge: its
