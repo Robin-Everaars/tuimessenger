@@ -72,3 +72,39 @@ func TestLoadingSpinnerShows(t *testing.T) {
 		t.Errorf("top line when idle:\n%s", got)
 	}
 }
+
+// The loading line sits centred on the row right above the oldest message's date rule, in the date rule's colour.
+func TestLoadingLineAboveDateRule(t *testing.T) {
+	view, room := bubbleView(t)
+	old := fillScreen
+	fillScreen = func(*MainView, id.RoomID) {}
+	t.Cleanup(func() { fillScreen = old })
+	liveSync(room, burstEvt(room, 1, burstSender, time.Now().Add(-time.Hour), "hello"))
+	room.Paginating.Store(true)
+	const w, h = 80, 20
+	sim := tcell.NewSimulationScreen("")
+	_ = sim.Init()
+	sim.SetSize(w, h)
+	view.Draw(sim)
+	lines := screenText(sim, w, h)
+	loading, rule := -1, -1
+	for y, line := range lines {
+		if strings.Contains(line, "Loading older messages") {
+			loading = y
+		} else if rule < 0 && strings.Contains(line, "──") {
+			rule = y
+		}
+	}
+	if loading < 0 || rule < 0 || loading != rule-1 {
+		t.Fatalf("loading line on row %d, date rule on row %d: want it right above\n%s", loading, rule, strings.Join(lines, "\n"))
+	}
+	text := strings.TrimSpace(lines[loading])
+	left := strings.Index(lines[loading], text)
+	if right := w - left - len([]rune(text)); left-right > 1 || right-left > 1 {
+		t.Errorf("not centred: %d columns left, %d right", left, right)
+	}
+	_, _, style, _ := sim.GetContent(left, loading)
+	if fg, _, _ := style.Decompose(); fg != ColorStatusText {
+		t.Errorf("colour %v, want the date rule's (status text) %v", fg, ColorStatusText)
+	}
+}

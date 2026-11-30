@@ -506,7 +506,10 @@ func (view *MessageView) getIndexOffset(screen mauview.Screen, height, messageX 
 		if view.parent.Room.Paginating.Load() {
 			message = spinnerFrame(time.Now()) + " Loading older messages…"
 		}
-		widget.WriteLineSimpleColor(screen, message, messageX, 0, tcell.ColorGreen)
+		// Centred on the row right above the oldest loaded message (its date rule), in the date rule's colour.
+		width, _ := screen.Size()
+		x := max((width-runewidth.StringWidth(message))/2, 0)
+		widget.WriteLineSimpleColor(screen, message, x, -indexOffset-1, ColorStatusText)
 	}
 	return
 }
