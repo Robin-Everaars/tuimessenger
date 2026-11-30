@@ -60,7 +60,7 @@ type App struct {
 	roomLock    sync.Mutex
 	roomBridges map[id.RoomID]*bridgev2.Bridge // which network each room belongs to, learnt on first use
 
-	historyLock sync.Mutex // one older-history fetch at a time is plenty, and gentle on the networks
+	historyLocks sync.Map // room ID → *sync.Mutex: one older-history fetch per chat, so a slow one doesn't block others
 
 	reconnectLock sync.Mutex
 	lastReconnect time.Time // when a client last made us reconnect a network
@@ -272,8 +272,9 @@ func (a *App) LoadOlder(ctx context.Context, roomID id.RoomID) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	a.historyLock.Lock()
-	defer a.historyLock.Unlock()
+	lock := a.historyLock(roomID)
+	lock.Lock()
+	defer lock.Unlock()
 	task, err := br.DB.BackfillTask.GetNextForPortal(ctx, portal.PortalKey, false)
 	if err != nil || task == nil {
 		return false, err
@@ -281,6 +282,12 @@ func (a *App) LoadOlder(ctx context.Context, roomID id.RoomID) (bool, error) {
 	br.DoBackfillTask(ctx, task)
 	task, err = br.DB.BackfillTask.GetNextForPortal(ctx, portal.PortalKey, false)
 	return task != nil, err
+}
+
+// historyLock is roomID's own lock for fetching older history.
+func (a *App) historyLock(roomID id.RoomID) *sync.Mutex {
+	lock, _ := a.historyLocks.LoadOrStore(roomID, &sync.Mutex{})
+	return lock.(*sync.Mutex)
 }
 
 func (a *App) portalFor(ctx context.Context, roomID id.RoomID) (*bridgev2.Bridge, *bridgev2.Portal, error) {

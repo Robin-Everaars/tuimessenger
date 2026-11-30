@@ -57,6 +57,7 @@ type MessageView struct {
 	prevTimeline *[]*database.Event
 	prevWidth    int
 	prevPanels   bool // EnablePanels at the last layout: it adds and removes rows between messages
+	autoLoads    int  // older pages fetched to fill the screen on this visit (capped: each can be a slow network fetch)
 	selected     database.EventRowID
 	// anchor is the other end of a visual-mode range (v); 0 means none.
 	anchor database.EventRowID
@@ -503,7 +504,7 @@ func (view *MessageView) getIndexOffset(screen mauview.Screen, height, messageX 
 	if indexOffset <= -PaddingAtTop && view.clearedAt.IsZero() {
 		message := "Scroll up to load more messages."
 		if view.parent.Room.Paginating.Load() {
-			message = "Loading more messages..."
+			message = spinnerFrame(time.Now()) + " Loading older messages…"
 		}
 		widget.WriteLineSimpleColor(screen, message, messageX, 0, tcell.ColorGreen)
 	}
@@ -549,18 +550,21 @@ func (view *MessageView) Draw(screen mauview.Screen) {
 		view.scrollToSelectedLocked(height)
 	}
 
-	// Fill the viewport on open: if the loaded timeline is shorter than the
-	// screen, keep paginating until it fills or history runs out. Manual
-	// scroll-up only takes over beyond that. LoadMoreHistory's Paginating
-	// CompareAndSwap makes redraw-triggered retries harmless.
-	if view.TotalHeight() < height {
+	// Fill the viewport on open, but with at most maxAutoLoads pages: each can be a slow fetch from the network
+	// (Messenger waits up to 30 s), so beyond that scrolling up loads more, as the top line says.
+	if view.TotalHeight() < height && view.autoLoads < maxAutoLoads {
 		if room := view.parent.Room; room.HasMoreHistory() && !room.Paginating.Load() {
-			go view.parent.parent.LoadHistory(room.ID)
+			view.autoLoads++
+			fillScreen(view.parent.parent, room.ID)
 		}
 	}
 
 	if len(view.msgBuffer) == 0 {
-		widget.WriteLineSimple(screen, "It's quite empty in here.", 0, height)
+		text := "It's quite empty in here."
+		if view.parent.Room.Paginating.Load() {
+			text = spinnerFrame(time.Now()) + " Loading messages…"
+		}
+		widget.WriteLineSimple(screen, text, 0, max(height-1, 0)) // the last row: chats grow up from the bottom
 		return
 	}
 
