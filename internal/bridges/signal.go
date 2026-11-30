@@ -1,3 +1,9 @@
+//go:build signal
+
+// Signal talks to libsignal through cgo: the binary links libsignal_ffi at build time and loads it at
+// runtime. Neither the CI runners nor the release archives carry that library, so the connector is
+// behind this tag and the Nix package builds it in. Without the tag there is no Signal network, which
+// the networks panel and the icon map handle by absence.
 package bridges
 
 import (
