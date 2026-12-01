@@ -5,7 +5,7 @@
 <h1 align="center">tuimessenger</h1>
 
 <p align="center">
-All your networks in one terminal app: WhatsApp, Telegram, Slack, Instagram and Messenger.
+All your networks in one terminal app: WhatsApp, Telegram, Slack, Instagram, Messenger and Signal.
 </p>
 
 https://github.com/user-attachments/assets/ae873a26-9749-4212-a7ee-1de875292123
@@ -65,8 +65,8 @@ is used as the file picker when it's installed.
 1. **Start it:** `tuimessenger tui`, choose **Complete setup** (backend and client on this machine) and pick a
    password. The password protects the local server; other clients on this machine log in with it.
 2. **Connect your networks:** Ctrl+p → **Networks** → pick one and follow the steps: a QR code or pairing code for
-   WhatsApp, phone number and code for Telegram, a browser login for Slack, Instagram and Messenger (Messenger can
-   also log in with username and password, as its Android app). Messenger starts off: pick it and press Enter to turn
+   WhatsApp, phone number and code for Telegram, a browser login for Slack, Instagram, Messenger and Signal (Messenger can
+   also log in with username and password, as its Android app). Messenger and Signal start off: pick one and press Enter to turn
    it on. The browser login opens Chrome, Chromium, Brave, Edge or Helium (`TUIMESSENGER_BROWSER` picks another) and
    closes it when you're done; without one, you paste the cookies instead. For Telegram, first create your keys: log
    in at [my.telegram.org](https://my.telegram.org) → API development tools → create an app (any name) → paste
@@ -128,7 +128,7 @@ Every key can be changed in [`tuimessenger.yaml`](docs/config.md#keys).
 - Logs: `tuimessenger.log` (backend), `terminal.log` and `client.log` (client), and `crash.log`, which keeps the
   stack trace if the app ever crashes. Please attach it to bug reports.
 - macOS notifications come from small apps tuimessenger sets up in `~/.local/opt/tuimessenger/notifiers`: one per
-  network (WhatsApp, Telegram, Slack, Instagram, Messenger), so each shows its own icon and can be muted on its own
+  network (WhatsApp, Telegram, Slack, Instagram, Messenger, Signal), so each shows its own icon and can be muted on its own
   in System Settings → Notifications, and `tuimessenger.app` for the rest. The first notification from each asks for
   permission; closing that prompt with × counts as "Don't Allow". To turn them back on: System Settings →
   Notifications → the network's entry (e.g. WhatsApp) → Allow notifications.
@@ -137,8 +137,8 @@ Every key can be changed in [`tuimessenger.yaml`](docs/config.md#keys).
 
 - **No third-party server in between.** The bridges run inside tuimessenger on your machine and connect straight to
   each network: WhatsApp with its end-to-end encryption (messages are decrypted on your machine, like on any linked
-  device), Telegram over MTProto, Slack and Instagram over HTTPS, and Messenger over HTTPS, with its encrypted chats
-  end-to-end encrypted like WhatsApp's.
+  device), Telegram over MTProto, Slack and Instagram over HTTPS, Messenger over HTTPS, with its encrypted chats
+  end-to-end encrypted like WhatsApp's, and Signal over its end-to-end encrypted protocol.
 - **Not encrypted at rest.** Chats, media and network sessions (keys and cookies, never passwords) sit unencrypted
   in the [data folder](#where-things-are), readable only by your user. Use full-disk encryption (FileVault, LUKS).
 - **Logs are detailed** and can include message details. They're readable only by your user, but read through them
@@ -169,8 +169,6 @@ the Homebrew formula (`.github/workflows/release.yml`).
 
 ## What's next
 
-- Signal.
-- Messenger
 - Weechat
 - Line
 - Running the backend on another machine, like a Raspberry Pi, with the terminal app connecting to it.
