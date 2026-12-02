@@ -288,6 +288,9 @@ func (msg *UIMessage) DrawReactions(screen mauview.Screen) {
 
 // FormatReactions renders "👍 2  ❤️": most-used first, counts only above one.
 func FormatReactions(reactions map[string]int) string {
+	if len(reactions) == 0 {
+		return "" // most messages: called for each on every redraw, so don't allocate
+	}
 	keys := slices.Sorted(maps.Keys(reactions))
 	slices.SortStableFunc(keys, func(a, b string) int { return reactions[b] - reactions[a] })
 	var parts []string
@@ -346,6 +349,11 @@ func (msg *UIMessage) calculateReplyBuffer(preferences config.UserPreferences, w
 		return
 	}
 	msg.ReplyTo.CalculateBuffer(preferences, width-1)
+}
+
+// BufferGen changes whenever the message is wrapped again, so a layout made from it is out of date.
+func (msg *UIMessage) BufferGen() int {
+	return msg.bufferGen
 }
 
 func (msg *UIMessage) CalculateBuffer(preferences config.UserPreferences, width int) {
