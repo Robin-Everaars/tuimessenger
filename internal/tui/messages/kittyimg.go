@@ -89,6 +89,16 @@ func kittyUsable(protocolPref string) bool {
 	}
 }
 
+// ForgetKittyImages marks every image as no longer in the terminal: programs that take it over (mpv, yazi) delete
+// the images when they exit. Each is sent again when it's next drawn.
+func ForgetKittyImages() {
+	kittyLock.Lock()
+	defer kittyLock.Unlock()
+	for _, img := range kittyImages {
+		img.transmitted, img.placedCols, img.placedRows = false, 0, 0
+	}
+}
+
 // kittyTransmitted reports whether the terminal already has this image, so no PNG is needed to show it again.
 func kittyTransmitted(key string) bool {
 	kittyLock.Lock()
@@ -121,6 +131,9 @@ func kittyEnsurePlaced(img *kittyImage, pngData []byte, cols, rows int) bool {
 	}
 	kittyLock.Lock()
 	defer kittyLock.Unlock()
+	if !img.transmitted && len(pngData) == 0 {
+		return false // nothing to send: the caller fetches the preview again
+	}
 	var buf bytes.Buffer
 	if !img.transmitted {
 		b64 := base64.StdEncoding.EncodeToString(pngData)

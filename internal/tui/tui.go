@@ -120,6 +120,8 @@ func New() *App {
 		cancel: cancel,
 	}
 	debug.OnRecover = ui.app.ForceStop
+	// mpv, yazi and the image viewer drop the terminal's image placements when they hand the terminal back.
+	ui.app.SetOnResume(messages.ForgetKittyImages)
 	return ui
 }
 
