@@ -18,7 +18,7 @@
           pname = "tuimessenger";
           inherit version;
           src = self; # tracked files only
-          vendorHash = "sha256-0ZE8PS2Y1g3b1gzvLkVCv7T6xTOqhHaPHGCuD1LAHv8="; # scripts/update-vendor-hash.sh after go.mod/go.sum change or a new import
+          vendorHash = "sha256-the47OGSclq4+XIVU0t8DSJrlXXZVBfFxVXj/K4mX7g="; # scripts/update-vendor-hash.sh after go.mod/go.sum change or a new import
           subPackages = [ "cmd/tuimessenger" ];
           # goolm: pure-Go olm; sqlite_fts5: full-text search in the client database. cgo builds sqlite and webp.
           tags = [ "goolm" "sqlite_fts5" ];
