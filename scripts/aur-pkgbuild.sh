@@ -22,7 +22,7 @@ sha() {
 
 amd64=$(sha linux_amd64)
 arm64=$(sha linux_arm64)
-desc="WhatsApp, Telegram, Slack, Instagram and Messenger in one terminal app"
+desc="WhatsApp, Telegram, Slack, Instagram, Messenger and Signal in one terminal app"
 mkdir -p "$out"
 
 cat >"$out/PKGBUILD" <<EOF

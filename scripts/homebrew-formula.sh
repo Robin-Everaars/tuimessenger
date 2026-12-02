@@ -26,7 +26,7 @@ linux_amd64=$(sha linux_amd64)
 cat <<EOF
 # Written by scripts/homebrew-formula.sh in whyyor/tuimessenger for every release; changes made here are overwritten.
 class Tuimessenger < Formula
-  desc "WhatsApp, Telegram, Slack, Instagram and Messenger in one terminal app"
+  desc "WhatsApp, Telegram, Slack, Instagram, Messenger and Signal in one terminal app"
   homepage "https://github.com/whyyor/tuimessenger"
   version "$version"
   license "AGPL-3.0-or-later"
