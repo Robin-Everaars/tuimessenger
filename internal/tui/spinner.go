@@ -8,10 +8,11 @@ import (
 	"github.com/whyyor/tuimessenger/internal/tui/debug"
 )
 
-// spinnerFrames are rotating braille dots: they render in practically every terminal font.
-var spinnerFrames = []string{"⣾", "⣽", "⣻", "⢿", "⡿", "⣟", "⣯", "⣷"}
+// spinnerFrames are a ball bouncing across four braille cells with a one-dot trail: braille moves in half-cell steps
+// and renders in practically every terminal font. Every frame is four cells wide, so the text after it doesn't move.
+var spinnerFrames = []string{"⠶⠂⠀⠀", "⠴⠆⠀⠀", "⠠⠶⠀⠀", "⠀⠴⠆⠀", "⠀⠠⠶⠀", "⠀⠀⠴⠆", "⠀⠀⠠⠶", "⠀⠀⠰⠖", "⠀⠀⠶⠂", "⠀⠰⠖⠀", "⠀⠶⠂⠀", "⠰⠖⠀⠀"}
 
-const spinnerInterval = 100 * time.Millisecond
+const spinnerInterval = 70 * time.Millisecond
 
 // maxAutoLoads caps the older pages a chat fetches by itself to fill the screen on each visit, on top of the one
 // switchRoom asks for when it opens with few messages: two at most, then scrolling up loads more.

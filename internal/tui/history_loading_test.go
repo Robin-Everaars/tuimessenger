@@ -7,11 +7,12 @@ import (
 	"time"
 
 	"github.com/gdamore/tcell/v2"
+	"github.com/mattn/go-runewidth"
 	"maunium.net/go/mautrix/id"
 )
 
 func TestSpinnerTurns(t *testing.T) {
-	start := time.UnixMilli(1_000_000)
+	start := time.UnixMilli(1000 * spinnerInterval.Milliseconds()) // the start of a frame, whatever the interval
 	seen := map[string]bool{}
 	for i := range len(spinnerFrames) {
 		seen[spinnerFrame(start.Add(time.Duration(i)*spinnerInterval))] = true
@@ -106,5 +107,14 @@ func TestLoadingLineAboveDateRule(t *testing.T) {
 	_, _, style, _ := sim.GetContent(left, loading)
 	if fg, _, _ := style.Decompose(); fg != ColorStatusText {
 		t.Errorf("colour %v, want the date rule's (status text) %v", fg, ColorStatusText)
+	}
+}
+
+// Every frame is as wide as the others, so the text after the spinner stays put while it turns.
+func TestSpinnerFramesSameWidth(t *testing.T) {
+	for _, f := range spinnerFrames {
+		if w := runewidth.StringWidth(f); w != runewidth.StringWidth(spinnerFrames[0]) {
+			t.Errorf("%q is %d wide", f, w)
+		}
 	}
 }
