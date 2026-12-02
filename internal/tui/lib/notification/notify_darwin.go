@@ -1,3 +1,5 @@
+//go:build darwin
+
 // gomuks - A terminal Matrix client written in Go.
 // Copyright (C) 2020 Tulir Asokan
 //
@@ -56,6 +58,7 @@ var sourceBundles = map[string]string{
 	"instagramgo": "Instagram",
 	"facebook":    "Messenger",
 	"metago":      "Messenger",
+	"signal":      "Signal",
 }
 
 // notifierFor returns the terminal-notifier binary to use for a bridge: its

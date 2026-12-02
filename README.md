@@ -170,7 +170,6 @@ the Homebrew formula (`.github/workflows/release.yml`).
 ## What's next
 
 - Signal.
-- Messenger
 - Weechat
 - Line
 - Running the backend on another machine, like a Raspberry Pi, with the terminal app connecting to it.

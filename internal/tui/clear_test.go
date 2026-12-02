@@ -53,7 +53,7 @@ func TestListedRooms(t *testing.T) {
 		{RoomID: "cleared-new-msg", SortingTimestamp: cleared.Add(time.Minute), ClearedAt: cleared},
 		{RoomID: "cleared-open", SortingTimestamp: cleared.Add(-time.Minute), ClearedAt: cleared},
 	}
-	got := listedRooms(rooms, "cleared-open")
+	got := listedRooms(rooms, "cleared-open", nil)
 	var ids []string
 	for _, r := range got {
 		ids = append(ids, string(r.RoomID))

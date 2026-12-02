@@ -126,7 +126,7 @@ func (list *RoomList) BrowseStep(down bool) id.RoomID {
 	// sidebar is hidden.
 	if list.parent != nil {
 		list.lock.Lock()
-		list.rooms = applyLocalSeen(list.parent.matrix, listedRooms(list.parent.matrix.ReversedRoomList.Current(), list.selected))
+		list.rooms = applyLocalSeen(list.parent.matrix, listedRooms(list.parent.matrix.ReversedRoomList.Current(), list.selected, list.hiddenNetworks()))
 		list.lock.Unlock()
 	}
 	var next id.RoomID
@@ -236,10 +236,19 @@ func (list *RoomList) IsMuted(roomID id.RoomID) bool {
 	return list.mutedSet()[roomID]
 }
 
+// hiddenNetworks is the rule for leaving a network's chats out of the lists: logged-out networks, unless
+// show_logged_out is on. Never nil, so callers can call it directly.
+func (list *RoomList) hiddenNetworks() func(bridge string) bool {
+	if list.parent.config.Preferences.ShowLoggedOut {
+		return func(string) bool { return false }
+	}
+	return networkLoggedOut
+}
+
 // UnreadRooms is the hint screen's list: see unreadRooms.
 func (list *RoomList) UnreadRooms() []*store.RoomListEntry {
 	muted := list.mutedSet()
-	return unreadRooms(applyLocalSeen(list.parent.matrix, listedRooms(list.parent.matrix.ReversedRoomList.Current(), "")), muted)
+	return unreadRooms(applyLocalSeen(list.parent.matrix, listedRooms(list.parent.matrix.ReversedRoomList.Current(), "", list.hiddenNetworks())), muted)
 }
 
 // unreadRooms keeps chats with unread messages (or marked unread) that
@@ -265,7 +274,7 @@ func (list *RoomList) Draw(screen mauview.Screen) {
 		screen = &mauview.ProxyScreen{Parent: screen, OffsetY: 1, Width: max(w-1, 0), Height: max(h-1, 0)}
 	}
 	list.lock.Lock()
-	list.rooms = applyLocalSeen(list.parent.matrix, listedRooms(list.parent.matrix.ReversedRoomList.Current(), list.selected))
+	list.rooms = applyLocalSeen(list.parent.matrix, listedRooms(list.parent.matrix.ReversedRoomList.Current(), list.selected, list.hiddenNetworks()))
 	list.width, list.height = screen.Size()
 	roomSlice := list.rooms[min(len(list.rooms), list.scrollOffset):min(len(list.rooms), list.scrollOffset+list.height)]
 	muted := list.mutedSet()
@@ -274,9 +283,13 @@ func (list *RoomList) Draw(screen mauview.Screen) {
 	for y, room := range roomSlice {
 		unread := room.MarkedUnread || room.UnreadNotifications > 0 || room.UnreadHighlights > 0
 		isSelected := room.RoomID == list.selected
+		loggedOut := networkLoggedOut(room.Bridge) // shown only by show_logged_out, or while open
 		rowStyle := tcell.StyleDefault.
 			Foreground(list.mainTextColor).
 			Bold(unread)
+		if loggedOut {
+			rowStyle = rowStyle.Foreground(ColorStatusText)
+		}
 		if isSelected {
 			rowStyle = rowStyle.
 				Foreground(list.selectedTextColor).
@@ -287,8 +300,8 @@ func (list *RoomList) Draw(screen mauview.Screen) {
 
 		icon, iconColor := BridgeIconColor(room.Bridge)
 		iconStyle := rowStyle.Foreground(iconColor)
-		if isSelected {
-			// Brand colors clash on the red selection bar; inherit its text color.
+		if isSelected || loggedOut {
+			// Brand colors clash on the red selection bar, and a logged-out network's icon is dim like its name.
 			iconStyle = rowStyle
 		}
 		// Icons never bold (unread rows are): Nerd Font glyphs have no bold face.

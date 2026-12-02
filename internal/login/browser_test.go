@@ -261,7 +261,8 @@ func TestCallerDeadlineIsNotTheLoginTimeout(t *testing.T) {
 	srv := probeSite(t)
 	params := &bridgev2.LoginCookiesParams{URL: srv.URL + "/login", WaitForURLPattern: "/never$",
 		Fields: []bridgev2.LoginCookieField{cookieField("c_user")}}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	// Long enough for a slow CI machine to start the browser: the deadline must end the waiting, not the opening.
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	if _, err := CollectCookies(ctx, browser, params, io.Discard); err == nil || !strings.HasPrefix(err.Error(), "login cancelled (") {
 		t.Errorf("error: %v", err)
