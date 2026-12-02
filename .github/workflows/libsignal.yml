@@ -1,0 +1,127 @@
+name: libsignal
+
+# Builds libsignal_ffi.a, the Rust library the Signal connector links, once per version for each release platform,
+# and keeps the four files in a pre-release "libsignal-vX.Y.Z", so release builds download it instead of compiling
+# Rust every time. The version is the one the mautrix-signal in go.mod is built against (scripts/libsignal-version.sh),
+# so a Dependabot bump of mautrix-signal brings the next version here by itself. Same build as mautrix's own CI:
+# clone libsignal at the version's tag, cargo build -p libsignal-ffi --release.
+on:
+  push:
+    branches: [dev, main]
+    paths:
+      - go.mod
+      - .github/workflows/libsignal.yml
+      - scripts/libsignal-version.sh
+  pull_request:
+    paths:
+      - go.mod
+      - .github/workflows/libsignal.yml
+      - scripts/libsignal-version.sh
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      published: ${{ steps.version.outputs.published }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(scripts/libsignal-version.sh)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          # Already built: nothing to do (also keeps Dependabot PRs that don't change it fast).
+          n=$(gh release view "libsignal-$v" --json assets -q '[.assets[].name | select(startswith("libsignal_ffi-"))] | length' 2>/dev/null || echo 0)
+          if [ "$n" = 4 ]; then published=true; else published=false; fi
+          echo "published=$published" >> "$GITHUB_OUTPUT"
+          echo "libsignal $v, published: $published"
+
+  build:
+    needs: version
+    if: needs.version.outputs.published != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        # The release workflow's runners: the library is linked into binaries built there (same glibc on Linux).
+        include:
+          - { runner: macos-latest, os: darwin, arch: arm64 }
+          - { runner: macos-15-intel, os: darwin, arch: amd64 }
+          - { runner: ubuntu-22.04, os: linux, arch: amd64 }
+          - { runner: ubuntu-22.04-arm, os: linux, arch: arm64 }
+    runs-on: ${{ matrix.runner }}
+    env:
+      LIBSIGNAL_VERSION: ${{ needs.version.outputs.version }}
+      # Go binaries need macOS 12 or newer; build the library for the same, so the linker doesn't warn.
+      MACOSX_DEPLOYMENT_TARGET: "12.0"
+    steps:
+      - name: build tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # libsignal's own CI pins this one; Ubuntu 22.04's protoc (3.12) can't read proto3 optional fields.
+          PROTOC_VERSION: "32.0"
+        run: |
+          # cargo and clang come with the runners; libsignal also needs protoc (and cmake for BoringSSL).
+          if [ "${{ matrix.os }}" = linux ]; then
+            sudo apt-get update -q && sudo apt-get install -y -q cmake unzip
+            arch=$([ "${{ matrix.arch }}" = arm64 ] && echo aarch_64 || echo x86_64)
+            gh release download "v$PROTOC_VERSION" -R protocolbuffers/protobuf -p "protoc-$PROTOC_VERSION-linux-$arch.zip" -O protoc.zip
+            sudo unzip -q -o protoc.zip -d /usr/local bin/protoc 'include/*' && rm protoc.zip
+          else
+            brew install protobuf cmake
+          fi
+          protoc --version
+      - name: build libsignal-ffi
+        run: |
+          git clone --depth 1 --branch "$LIBSIGNAL_VERSION" https://github.com/signalapp/libsignal.git
+          cd libsignal
+          cargo build -p libsignal-ffi --release
+          cp target/release/libsignal_ffi.a "../libsignal_ffi-${{ matrix.os }}-${{ matrix.arch }}.a"
+      - name: check
+        run: |
+          f="libsignal_ffi-${{ matrix.os }}-${{ matrix.arch }}.a"
+          ls -l "$f"
+          # The function libsignalgo calls to make sure it links the version it was written for.
+          sym="signal_ffi_version_$(echo "${LIBSIGNAL_VERSION#v}" | tr . _)"
+          nm "$f" 2>/dev/null | grep -q "$sym" || { echo "$f has no $sym"; exit 1; }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: libsignal-${{ matrix.os }}-${{ matrix.arch }}
+          path: libsignal_ffi-*.a
+          if-no-files-found: error
+
+  publish:
+    needs: [version, build]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: libsignal-${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: checksums
+        working-directory: dist
+        run: sha256sum libsignal_ffi-*.a > libsignal-checksums.txt && cat libsignal-checksums.txt
+      - name: pre-release
+        run: |
+          # A pre-release, never "latest": install.sh and Homebrew look for tuimessenger's own latest release.
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber -R "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" dist/* -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "$TAG (build input)" \
+              --notes "libsignal_ffi.a ${TAG#libsignal-} built from github.com/signalapp/libsignal for the release platforms, linked into tuimessenger's Signal support. Not a tuimessenger release."
+          fi
