@@ -19,7 +19,7 @@ var bridgeIcons = map[string]bridgeIconSpec{
 	"slackgo":       {"\uf198", tcell.NewHexColor(0xe01e5a)},
 	"instagram":     {"\uf16d", tcell.NewHexColor(0xe4405f)},
 	"instagramgo":   {"\uf16d", tcell.NewHexColor(0xe4405f)},
-	"signal":        {"\U000f0b65", tcell.NewHexColor(0x3a76f0)},
+	"signal":        {"\U000f0ede", tcell.NewHexColor(0x3a76f0)}, // Nerd Fonts has no Signal logo: a round bubble, like it
 	"discord":       {"\U000f066f", tcell.NewHexColor(0x5865f2)},
 	"discordgo":     {"\U000f066f", tcell.NewHexColor(0x5865f2)},
 	"facebook":      {"\uf25f", tcell.NewHexColor(0x00b2ff)},
