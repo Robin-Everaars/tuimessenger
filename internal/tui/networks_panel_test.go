@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -298,5 +299,76 @@ func TestNetworksTurnOn(t *testing.T) {
 	defer api.mu.Unlock()
 	if !slices.Equal(api.enabled, []string{"signal"}) {
 		t.Errorf("enabled %v", api.enabled)
+	}
+}
+
+// connectingNetworks is a backend whose WhatsApp login is still connecting for the first few asks, then connected,
+// and whose name keeps changing after that, so every later ask has something new.
+type connectingNetworks struct {
+	fakeNetworks
+	asks int
+}
+
+func (c *connectingNetworks) Networks(ctx context.Context) ([]client.Network, error) {
+	networks, _ := c.fakeNetworks.Networks(ctx)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.asks++
+	state := "CONNECTING"
+	if c.asks > 2 {
+		state = "CONNECTED"
+	}
+	networks[0].Logins = []client.NetworkLogin{{ID: "1", Name: fmt.Sprintf("+1 555 %04d", c.asks), State: state}}
+	return networks, nil
+}
+
+func (c *connectingNetworks) count() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.asks
+}
+
+// A login that's still connecting when the list loads shows as connected moments later, without reopening the
+// panel; the selection stays where it was, and other screens aren't interrupted.
+func TestNetworksPanelRefreshesStates(t *testing.T) {
+	old := netRefreshInterval
+	netRefreshInterval = 5 * time.Millisecond
+	t.Cleanup(func() { netRefreshInterval = old })
+	resetLoggedOut(t)
+	api := &connectingNetworks{}
+	p := &NetworksPanel{api: api, redraw: func() {}, hide: func() {}}
+	p.reload("slack")
+	p.mu.Lock()
+	text, _ := networkStatus(p.networks[0])
+	selected := p.selected
+	p.mu.Unlock()
+	if !strings.Contains(text, "connecting") || selected != 2 {
+		t.Fatalf("first load: %q, selected %d", text, selected)
+	}
+	done := make(chan struct{})
+	go func() { p.keepFresh(); close(done) }()
+	eventually(t, "WhatsApp shown as connected", func(p *NetworksPanel) bool {
+		text, ok := networkStatus(p.networks[0])
+		return ok && !strings.Contains(text, "connecting") && p.selected == 2
+	}, p)
+
+	// On another screen the list isn't swapped under you.
+	p.mu.Lock()
+	p.state = netFlows
+	before := p.networks
+	p.mu.Unlock()
+	time.Sleep(30 * time.Millisecond)
+	p.mu.Lock()
+	same := p.state == netFlows && api.count() > 3 && &before[0] == &p.networks[0]
+	p.mu.Unlock()
+	if !same {
+		t.Error("the refresh changed a screen other than the list")
+	}
+
+	p.close()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("the refresh kept going after the panel closed")
 	}
 }
