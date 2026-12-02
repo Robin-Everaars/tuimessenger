@@ -505,8 +505,12 @@ func (view *MessageView) getIndexOffset(screen mauview.Screen, height, messageX 
 	// A cleared chat shows no hint: there's nothing more to load.
 	if indexOffset <= -PaddingAtTop && view.clearedAt.IsZero() {
 		message := "Scroll up to load more messages."
-		if view.parent.Room.Paginating.Load() {
+		switch {
+		case view.parent.Room.Paginating.Load():
 			message = spinnerFrame(time.Now()) + " Loading older messages…"
+		case !view.parent.Room.HasMoreHistory():
+			// Not "the start of the chat": some networks only sync recent history, so older messages may exist there.
+			message = "No older messages here."
 		}
 		// Centred on the row right above the oldest loaded message (its date rule), in the date rule's colour.
 		width, _ := screen.Size()
@@ -569,7 +573,10 @@ func (view *MessageView) Draw(screen mauview.Screen) {
 		if view.parent.Room.Paginating.Load() {
 			text = spinnerFrame(time.Now()) + " Loading messages…"
 		}
-		widget.WriteLineSimple(screen, text, 0, max(height-1, 0)) // the last row: chats grow up from the bottom
+		// Centred in the pane, in the date rule's grey, like the line above the oldest message.
+		width, _ := screen.Size()
+		x := max((width-runewidth.StringWidth(text))/2, 0)
+		widget.WriteLineSimpleColor(screen, text, x, max(height/2, 0), ColorStatusText)
 		return
 	}
 

@@ -9,6 +9,8 @@ import (
 	"github.com/gdamore/tcell/v2"
 	"github.com/mattn/go-runewidth"
 	"maunium.net/go/mautrix/id"
+
+	"github.com/whyyor/tuimessenger/internal/hicli/jsoncmd"
 )
 
 func TestSpinnerTurns(t *testing.T) {
@@ -116,5 +118,44 @@ func TestSpinnerFramesSameWidth(t *testing.T) {
 		if w := runewidth.StringWidth(f); w != runewidth.StringWidth(spinnerFrames[0]) {
 			t.Errorf("%q is %d wide", f, w)
 		}
+	}
+}
+
+// Once the history is exhausted the top line says so instead of promising more.
+func TestNoOlderMessagesLine(t *testing.T) {
+	view, room := bubbleView(t)
+	old := fillScreen
+	fillScreen = func(*MainView, id.RoomID) {}
+	t.Cleanup(func() { fillScreen = old })
+	liveSync(room, burstEvt(room, 1, burstSender, time.Now().Add(-time.Hour), "hello"))
+	if got := drawn(view, 10); !strings.Contains(got, "Scroll up to load more messages.") {
+		t.Fatalf("before the history ran out:\n%s", got)
+	}
+	room.ApplyPagination(&jsoncmd.PaginationResponse{HasMore: false})
+	got := drawn(view, 10)
+	if !strings.Contains(got, "No older messages here.") || strings.Contains(got, "Scroll up") {
+		t.Errorf("after the history ran out:\n%s", got)
+	}
+}
+
+// An empty chat says so centred in the pane, in grey.
+func TestEmptyChatCentred(t *testing.T) {
+	view, _ := bubbleView(t)
+	old := fillScreen
+	fillScreen = func(*MainView, id.RoomID) {}
+	t.Cleanup(func() { fillScreen = old })
+	const w, h = 60, 20
+	sim := tcell.NewSimulationScreen("")
+	_ = sim.Init()
+	sim.SetSize(w, h)
+	view.Draw(sim)
+	const text = "It's quite empty in here."
+	lines := screenText(sim, w, h)
+	x := strings.Index(lines[h/2], text)
+	if x < 0 || x != (w-len(text))/2 {
+		t.Fatalf("want it centred on row %d:\n%s", h/2, strings.Join(lines, "\n"))
+	}
+	if _, _, style, _ := sim.GetContent(x, h/2); func() bool { fg, _, _ := style.Decompose(); return fg != ColorStatusText }() {
+		t.Error("it should be grey (the status text colour)")
 	}
 }
