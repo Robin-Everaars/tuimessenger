@@ -58,9 +58,10 @@ type FuzzySearchModal struct {
 
 func NewFuzzySearchModal(mainView *MainView, width int, height int) *FuzzySearchModal {
 	fs := &FuzzySearchModal{parent: mainView}
-	// Skip the chat that's already open; a new slice, as the store owns the old one.
+	hidden := mainView.roomList.hiddenNetworks()
+	// Skip the open chat and chats of logged-out networks; a new slice, as the store owns the old one.
 	for _, room := range applyLocalSeen(mainView.matrix, mainView.matrix.ReversedRoomList.Current()) {
-		if mainView.currentRoom == nil || room.RoomID != mainView.currentRoom.Room.ID {
+		if (mainView.currentRoom == nil || room.RoomID != mainView.currentRoom.Room.ID) && !hidden(room.Bridge) {
 			fs.roomList = append(fs.roomList, room)
 		}
 	}
@@ -238,6 +239,10 @@ func (fr *fuzzyResultsView) Draw(screen mauview.Screen) {
 		// One grid for the whole switcher: ▌ and › in column 0, icons, the
 		// count and typed text in 2, names in 4. The panel pads the edges.
 		rowStyle := tcell.StyleDefault
+		loggedOut := networkLoggedOut(entry.Bridge) // listed only when show_logged_out is on
+		if loggedOut {
+			rowStyle = rowStyle.Foreground(ColorStatusText)
+		}
 		if i == fs.selected {
 			rowStyle = rowStyle.Background(ColorBarBackground).Bold(true)
 			widget.WriteLinePadded(screen, mauview.AlignLeft, "", 0, y, width, rowStyle)
@@ -246,7 +251,9 @@ func (fr *fuzzyResultsView) Draw(screen mauview.Screen) {
 		icon, iconColor := BridgeIconColor(entry.Bridge)
 		// Icons never bold: Nerd Font glyphs have no bold face and render oddly.
 		iconStyle := rowStyle.Foreground(iconColor).Bold(false)
-		if i == fs.selected {
+		if loggedOut {
+			iconStyle = rowStyle.Bold(false)
+		} else if i == fs.selected {
 			iconStyle = iconStyle.Foreground(vivid(iconColor))
 		}
 		widget.WriteLine(screen, mauview.AlignLeft, icon, 2, y, 2, iconStyle)

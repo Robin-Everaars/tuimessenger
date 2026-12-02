@@ -106,6 +106,7 @@ func (p *NetworksPanel) reload(focusName string) {
 		p.errText = "Couldn't load networks: " + apiErrorText(err)
 	} else {
 		p.networks = networks
+		noteNetworks(networks)
 	}
 	p.state, p.selected = netList, 0
 	for i, n := range p.networks {

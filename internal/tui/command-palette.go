@@ -187,6 +187,13 @@ func (p *CommandPalette) commandItems() []*paletteItem {
 		view.config.Save() // inline, like the file picker: two quick toggles mustn't race their saves
 		RequestRepaint()
 	}))
+	shown := view.config.Preferences.ShowLoggedOut
+	items = append(items, cmd("Chats of logged-out networks: "+shownHidden(shown)+" → "+shownHidden(!shown), "", func() {
+		view.config.Preferences.ShowLoggedOut = !shown
+		pinnedNote("show_logged_out")
+		view.config.Save()
+		RequestRepaint()
+	}))
 	room := view.currentRoom
 	if room != nil {
 		muted := view.roomList.IsMuted(room.Room.ID)

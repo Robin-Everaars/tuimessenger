@@ -89,6 +89,7 @@ func (ui *App) NewMainView() mauview.Component {
 	onFocusChanged = mainView.reportViewing
 	go mainView.tickRelativeTimes()
 	go mainView.tickViewing()
+	go mainView.tickNetworks()
 	//mainView.cmdProcessor = NewCommandProcessor(mainView)
 
 	mainView.flex.
