@@ -1,11 +1,13 @@
 {
-  description = "tuimessenger: WhatsApp, Telegram, Slack, Instagram and Signal in one terminal app (local bridges, no Matrix server)";
+  description = "tuimessenger: WhatsApp, Telegram, Slack, Instagram, Messenger and Signal in one terminal app (local bridges, no Matrix server)";
 
-  inputs.nixpkgs.url = "https://releases.nixos.org/nixpkgs/nixpkgs-26.11pre1126808.619c39f6eac5/nixexprs.tar.zst";
+  # Pinned to a commit with libsignal-ffi 0.106.1, the version mautrix-signal v0.2611.0 is built against: move it
+  # only together with mautrix-signal.
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/619c39f6eac5d1ed6b8f073a9414baf7034b2356";
 
   outputs = { self, nixpkgs }:
     let
-      # Drop x86_64-darwin because nixpkgs libsignal-ffi does not support Intel macOS.
+      # No x86_64-darwin: nixpkgs 26.11 dropped Intel macOS. Intel Macs use Homebrew or the release archives.
       systems = [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" ];
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
       # VERSION is the last release (the release job checks the tag against it). Nix builds have no git metadata, so
@@ -19,7 +21,7 @@
           pname = "tuimessenger";
           inherit version;
           src = self; # tracked files only
-          vendorHash = "sha256-yVu5z570qWhit6A0xPsnalqZCl1XqwipU0XJ6jCznSU=";
+          vendorHash = "sha256-1QOAmtCIvyRRq/pYB4ICnrWNzzDMbLSX8zunQGU5gLA="; # scripts/update-vendor-hash.sh after go.mod/go.sum change or a new import
           nativeBuildInputs = [ pkgs.pkg-config ];
           buildInputs = [ pkgs.libsignal-ffi pkgs.zlib ];
           subPackages = [ "cmd/tuimessenger" ];
@@ -30,7 +32,7 @@
           ldflags = [ "-s" "-w" "-X main.version=v${version}+${rev}" ];
           doCheck = false; # CI runs the tests
           meta = {
-            description = "WhatsApp, Telegram, Slack, Instagram and Signal in one terminal app";
+            description = "WhatsApp, Telegram, Slack, Instagram, Messenger and Signal in one terminal app";
             homepage = "https://github.com/whyyor/tuimessenger";
             license = pkgs.lib.licenses.agpl3Plus;
             mainProgram = "tuimessenger";
