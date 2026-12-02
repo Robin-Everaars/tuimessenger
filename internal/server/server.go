@@ -20,6 +20,7 @@ import (
 	"maunium.net/go/mautrix/id"
 
 	"github.com/whyyor/tuimessenger/internal/app"
+	"github.com/whyyor/tuimessenger/internal/bridges"
 	"github.com/whyyor/tuimessenger/internal/config"
 )
 
@@ -28,6 +29,21 @@ const (
 	ServerName = "tuimessenger.localhost"
 	Owner      = id.UserID("@me:" + ServerName)
 )
+
+// knownNetworks leaves out config.yaml's networks this build doesn't have (Signal needs a build with libsignal; an
+// older version doesn't know newer networks), so they don't stop the whole backend. They stay in config.yaml, for a
+// build that has them. A name given with -network isn't filtered: there an unknown one is more likely a typo.
+func knownNetworks(networks, available []string, log zerolog.Logger) []string {
+	var known []string
+	for _, name := range networks {
+		if slices.Contains(available, name) {
+			known = append(known, name)
+		} else {
+			log.Warn().Str("network", name).Msg("config.yaml turns on a network this build doesn't include; skipping it")
+		}
+	}
+	return known
+}
 
 // CheckListen refuses a -listen address other machines can reach, unless allowRemote: the API is plain HTTP, so the
 // password and every message would cross the network unencrypted. Only loopback IPs and "localhost" count as local;
@@ -99,6 +115,8 @@ func Open(ctx context.Context, opts Options) (*Backend, error) {
 	networks, wantsTelegram := cfg.EnabledNetworks(), cfg.WantsTelegram()
 	if len(opts.Networks) > 0 {
 		networks, wantsTelegram = cfg.Runnable(opts.Networks), slices.Contains(opts.Networks, "telegram")
+	} else {
+		networks = knownNetworks(networks, bridges.Available(), opts.Log)
 	}
 	if wantsTelegram && !cfg.HasTelegramKeys() {
 		opts.Log.Warn().Msg("Telegram needs its app keys (my.telegram.org); add them in the TUI's Networks panel or config.yaml")
