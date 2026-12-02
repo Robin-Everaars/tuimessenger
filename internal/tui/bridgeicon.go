@@ -12,8 +12,6 @@ type bridgeIconSpec struct {
 // Nerd Font glyphs, verified present in JetBrainsMono Nerd Font Mono. The Mono
 // variant renders every glyph single-width, so the icon column stays aligned.
 // Colors are the networks' brand colors, which read well on a dark background.
-// Signal takes the Material Design md-signal-variant glyph: Font Awesome's signal-messenger glyph has
-// no slot in this build (U+E663 is a Seti glyph), and the other signal-named glyphs are cellular bars.
 var bridgeIcons = map[string]bridgeIconSpec{
 	"whatsapp":      {"\uf232", tcell.NewHexColor(0x25d366)},
 	"telegram":      {"\uf2c6", tcell.NewHexColor(0x2aabee)},
@@ -21,7 +19,7 @@ var bridgeIcons = map[string]bridgeIconSpec{
 	"slackgo":       {"\uf198", tcell.NewHexColor(0xe01e5a)},
 	"instagram":     {"\uf16d", tcell.NewHexColor(0xe4405f)},
 	"instagramgo":   {"\uf16d", tcell.NewHexColor(0xe4405f)},
-	"signal":        {"\U000f060a", tcell.NewHexColor(0x3a76f0)},
+	"signal":        {"\U000f0ede", tcell.NewHexColor(0x3a76f0)}, // Nerd Fonts has no Signal logo: a round bubble, like it
 	"discord":       {"\U000f066f", tcell.NewHexColor(0x5865f2)},
 	"discordgo":     {"\U000f066f", tcell.NewHexColor(0x5865f2)},
 	"facebook":      {"\uf25f", tcell.NewHexColor(0x00b2ff)},
