@@ -97,6 +97,10 @@ func (l *localBackend) start(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// The backend inside the TUI only ever listens on this computer: -allow-remote is the service's choice to make.
+	if err = server.CheckListen(addr, false); err != nil {
+		return err
+	}
 	// Its log goes where the service's does; it must never write to the terminal the TUI draws on.
 	logFile, err := os.OpenFile(filepath.Join(l.opts.LogDir, "tuimessenger.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
