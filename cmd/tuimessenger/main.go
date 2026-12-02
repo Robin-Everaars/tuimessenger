@@ -32,6 +32,7 @@ type flags struct {
 	networks    []string
 	dataDir     string
 	listen      string
+	allowRemote bool
 	login       string
 	setPassword bool
 }
@@ -64,7 +65,8 @@ func main() {
 	networks := flag.String("network", "", "comma-separated networks to run (default: networks in config.yaml, else all that can run): "+strings.Join(bridges.Available(), ", "))
 	var f flags
 	flag.StringVar(&f.dataDir, "data", defaultDataDir(), "folder for databases, sessions, media and config.yaml")
-	flag.StringVar(&f.listen, "listen", server.DefaultListen, "address the Matrix client API listens on")
+	flag.StringVar(&f.listen, "listen", server.DefaultListen, "address the Matrix client API listens on (this computer only, unless -allow-remote)")
+	flag.BoolVar(&f.allowRemote, "allow-remote", false, "let -listen use a network address: only on an already encrypted network, e.g. a Tailscale address (the API has no TLS)")
 	flag.StringVar(&f.login, "login", "", "log in to this network (one of -network) before running")
 	flag.BoolVar(&f.setPassword, "set-password", false, "change the password clients log in with")
 	debug := flag.Bool("debug", false, "show debug logs")
@@ -85,6 +87,10 @@ func main() {
 }
 
 func run(ctx context.Context, log zerolog.Logger, f flags) error {
+	// Before anything starts, so a wrong -listen fails at once.
+	if err := server.CheckListen(f.listen, f.allowRemote); err != nil {
+		return err
+	}
 	a, err := server.Open(ctx, server.Options{Log: log, DataDir: f.dataDir, Networks: f.networks})
 	if err != nil {
 		return err

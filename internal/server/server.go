@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"syscall"
 	"time"
 
@@ -27,6 +28,26 @@ const (
 	ServerName = "tuimessenger.localhost"
 	Owner      = id.UserID("@me:" + ServerName)
 )
+
+// CheckListen refuses a -listen address other machines can reach, unless allowRemote: the API is plain HTTP, so the
+// password and every message would cross the network unencrypted. Only loopback IPs and "localhost" count as local;
+// other host names could resolve anywhere.
+func CheckListen(addr string, allowRemote bool) error {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return fmt.Errorf("-listen %s: %w", addr, err)
+	}
+	if allowRemote || strings.EqualFold(host, "localhost") {
+		return nil
+	}
+	if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+		return nil
+	}
+	return fmt.Errorf("refusing -listen %s: other machines could reach it, and the API has no TLS, so your password "+
+		"and messages would cross the network unencrypted. Reach the backend through an SSH tunnel or Tailscale "+
+		"instead, or put a TLS proxy in front; on an already encrypted network (e.g. a Tailscale address) add "+
+		"-allow-remote", addr)
+}
 
 // DefaultListen is where the client API listens unless told otherwise.
 const DefaultListen = "127.0.0.1:8008"
