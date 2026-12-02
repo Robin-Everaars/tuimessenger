@@ -166,7 +166,7 @@ func (ui *App) Run() {
 		c := make(chan os.Signal, 1)
 		signal.Notify(c, os.Interrupt, syscall.SIGTERM)
 		<-c
-		go ui.Stop()
+		ui.Stop()
 		<-c
 		ui.Finish()
 	}()
@@ -321,7 +321,13 @@ func (ui *App) keepDrafts() {
 	drafts.save()
 }
 
+// Stop quits cleanly. Keys and commands call it on the event loop, which the screen's Stop waits for, so the work
+// runs on its own goroutine (inline it deadlocked: Ctrl+C on the setup screen, /quit).
 func (ui *App) Stop() {
+	go ui.stop()
+}
+
+func (ui *App) stop() {
 	debug.Print("Stopping")
 	ui.keepDrafts()
 	recentEmoji.flush() // os.Exit below would cut a save of the last picked emoji short
