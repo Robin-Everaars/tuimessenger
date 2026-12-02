@@ -45,6 +45,7 @@ type paletteItem struct {
 	alias     string // searchable; shown unless aliases are hidden
 	showAlias bool
 	detail    string
+	keywords  string // searchable, never shown: other words for what it does ("sign out", "relogin")
 	icon      string
 	iconColor tcell.Color
 	run       func()
@@ -105,10 +106,11 @@ func (p *CommandPalette) commandItems() []*paletteItem {
 		return &paletteItem{section: sectionCommands, title: title, detail: detail, run: run}
 	}
 	items := []*paletteItem{
-		cmd("Search chats", keyHint(main, "search_rooms"), func() { view.ShowModal(NewFuzzySearchModal(view, 60, 18)) }),
-		cmd("Keys and commands (help)", keyHint(main, "help"), view.ShowHelp),
-		cmd("Networks", "log in, log out, Telegram keys", view.OpenNetworks),
-		cmd("Resync with server", keyHint(main, "resync"), func() { go view.parent.Resync() }),
+		cmd("Search chats", keyHint(main, "search_rooms"), func() { view.ShowModal(NewFuzzySearchModal(view, 60, 18)) }).
+			with("find open switch go to conversation"),
+		cmd("Keys and commands (help)", keyHint(main, "help"), view.ShowHelp).with("shortcuts keybindings hotkeys"),
+		cmd("Networks", "log in, log out, Telegram keys", view.OpenNetworks).with(networksKeywords),
+		cmd("Resync with server", keyHint(main, "resync"), func() { go view.parent.Resync() }).with("refresh reload sync"),
 		cmd("Next chat with activity", keyHint(main, "next_active_room"), func() { view.SwitchRoom(view.roomList.NextWithActivity()) }),
 	}
 	otherMode := themes.Light
@@ -116,13 +118,15 @@ func (p *CommandPalette) commandItems() []*paletteItem {
 		otherMode = themes.Dark
 	}
 	items = append(items,
-		cmd("Theme: "+currentTheme, "↑↓ previews", func() { view.ShowModal(NewThemePicker(view)) }),
-		cmd("Theme mode: "+string(currentThemeMode)+" → "+string(otherMode), "", view.toggleThemeMode))
+		cmd("Theme: "+currentTheme, "↑↓ previews", func() { view.ShowModal(NewThemePicker(view)) }).
+			with("colors colours appearance look"),
+		cmd("Theme mode: "+string(currentThemeMode)+" → "+string(otherMode), "", view.toggleThemeMode).
+			with("dark light appearance"))
 	sidebar := "Hide sidebar"
 	if view.config.Preferences.HideRoomList {
 		sidebar = "Show sidebar"
 	}
-	items = append(items, cmd(sidebar, keyHint(main, "toggle_sidebar"), view.toggleSidebar))
+	items = append(items, cmd(sidebar, keyHint(main, "toggle_sidebar"), view.toggleSidebar).with("chat list"))
 	dialog := systemPickerName()
 	picker, nextPicker := dialog, "yazi"
 	if view.config.Preferences.FilePicker == "yazi" {
@@ -277,7 +281,7 @@ func (p *CommandPalette) chatItems() []*paletteItem {
 		items = append(items, &paletteItem{
 			section: sectionChats, title: room.Name, detail: strings.Join(notes, " · "),
 			alias: aliasOf(view.matrix, roomID), showAlias: !view.config.Preferences.HideAliases,
-			icon: icon, iconColor: color,
+			icon: icon, iconColor: color, keywords: networkName(room.Bridge), // its network, for "maya whatsapp"
 			run: func() { view.SwitchRoom(roomID) },
 		})
 	}
@@ -331,6 +335,63 @@ func matchScore(title, query string) int {
 	return -1
 }
 
+// networksKeywords lets you find Networks by what you want to do there, and by network ("logout whatsapp").
+const networksKeywords = "log out logout sign out signout disconnect unlink remove account accounts " +
+	"log in login sign in signin connect link relogin re-login reconnect qr code scan pairing " +
+	"turn on enable add set up api keys whatsapp telegram slack instagram messenger facebook signal"
+
+// with adds hidden search words to an item.
+func (item *paletteItem) with(keywords string) *paletteItem {
+	item.keywords = keywords
+	return item
+}
+
+// itemScore ranks an item for a query like matchScore (lower is better; -1 no match). The title and alias may match
+// fuzzily; the detail and keywords only as words or parts of words, so long word lists don't match everything. With
+// several words that don't match as one phrase, each word has to match somewhere, in any order ("logout whatsapp"),
+// ranked after phrase matches.
+func itemScore(item *paletteItem, text string) int {
+	if s := fieldsScore(item, text); s >= 0 {
+		return s
+	}
+	words := strings.Fields(text)
+	if len(words) < 2 {
+		return -1
+	}
+	worst := 0
+	for _, w := range words {
+		s := fieldsScore(item, w)
+		if s < 0 {
+			return -1
+		}
+		worst = max(worst, s)
+	}
+	return multiWordScore + worst
+}
+
+// multiWordScore puts word-by-word matches after every phrase match.
+const multiWordScore = 100
+
+func fieldsScore(item *paletteItem, text string) int {
+	best := -1
+	better := func(s int) {
+		if s >= 0 && (best < 0 || s < best) {
+			best = s
+		}
+	}
+	better(matchScore(item.title, text))
+	if item.alias != "" {
+		better(matchScore(item.alias, text))
+	}
+	for _, hidden := range []string{item.detail, item.keywords} {
+		// One step after the same kind of title match, and never fuzzy.
+		if s := matchScore(hidden, text); s >= 0 && s < 3 {
+			better(s + 1)
+		}
+	}
+	return best
+}
+
 func (p *CommandPalette) refilter() {
 	if p.grouped {
 		p.refilterGrouped()
@@ -347,13 +408,7 @@ func (p *CommandPalette) refilter() {
 		if filtered && item.section != section {
 			continue
 		}
-		s := matchScore(item.title, text)
-		if item.alias != "" {
-			if as := matchScore(item.alias, text); as >= 0 && (s < 0 || as < s) {
-				s = as
-			}
-		}
-		if s >= 0 {
+		if s := itemScore(item, text); s >= 0 {
 			bySection[item.section] = append(bySection[item.section], scored{item, s, i})
 		}
 	}
@@ -399,11 +454,7 @@ func (p *CommandPalette) refilterGrouped() {
 		}
 		var matches []scored
 		for _, item := range p.items {
-			s := matchScore(item.title, text)
-			if ds := matchScore(item.detail, text); ds >= 0 && (s < 0 || ds < s) {
-				s = ds
-			}
-			if s >= 0 {
+			if s := itemScore(item, text); s >= 0 {
 				matches = append(matches, scored{item, s})
 			}
 		}
