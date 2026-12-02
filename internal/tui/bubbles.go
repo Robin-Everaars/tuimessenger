@@ -57,6 +57,10 @@ func bubbleInnerMax(width int) int {
 
 // bubbleMeta is "edited 16:40": the small print; ticks are drawn after it.
 func (view *MessageView) bubbleMeta(msg *messages.UIMessage) string {
+	return view.bubbleMetaAt(msg, time.Now())
+}
+
+func (view *MessageView) bubbleMetaAt(msg *messages.UIMessage, now time.Time) string {
 	var parts []string
 	switch {
 	case msg.RedactedBy != "":
@@ -64,7 +68,7 @@ func (view *MessageView) bubbleMeta(msg *messages.UIMessage) string {
 	case msg.LastEditRef != nil:
 		parts = append(parts, "edited")
 	}
-	if ts := formatBubbleTime(msg, view.config.Preferences.TimestampStyle, time.Now()); ts != "" {
+	if ts := formatBubbleTime(msg, view.config.Preferences.TimestampStyle, now); ts != "" {
 		parts = append(parts, ts)
 	}
 	return strings.Join(parts, " ")
@@ -78,6 +82,11 @@ func startsRun(msg, prev *messages.UIMessage, afterService bool) bool {
 
 // layoutBubble wraps msg for the pane and decides its placement.
 func (view *MessageView) layoutBubble(msg *messages.UIMessage, width int, isDM bool, prev *messages.UIMessage, afterService bool) *bubbleLayout {
+	return view.layoutBubbleMeta(msg, width, isDM, prev, afterService, nil)
+}
+
+// layoutBubbleMeta is layoutBubble with the small print given (nil: work it out now).
+func (view *MessageView) layoutBubbleMeta(msg *messages.UIMessage, width int, isDM bool, prev *messages.UIMessage, afterService bool, meta *string) *bubbleLayout {
 	prefs := view.config.Preferences
 	lay := &bubbleLayout{}
 	if msg.IsService {
@@ -97,7 +106,11 @@ func (view *MessageView) layoutBubble(msg *messages.UIMessage, width int, isDM b
 	lay.own = msg.Sender == view.parent.Room.OwnUserID()
 	// Selection is drawn later, but "off" timestamps depend on it now.
 	msg.IsSelected = view.selected != 0 && msg.RowID == view.selected
-	lay.meta = view.bubbleMeta(msg)
+	if meta != nil {
+		lay.meta = *meta
+	} else {
+		lay.meta = view.bubbleMeta(msg)
+	}
 	metaW := runewidth.StringWidth(lay.meta)
 	if lay.own {
 		metaW += 1 + tickWidth

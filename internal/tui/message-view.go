@@ -56,7 +56,10 @@ type MessageView struct {
 	msgBuffer    []*messages.UIMessage
 	prevTimeline *[]*database.Event
 	prevWidth    int
-	prevPanels   bool // EnablePanels at the last layout: it adds and removes rows between messages
+	prevPanels   bool                                  // EnablePanels at the last layout: it adds and removes rows between messages
+	autoLoads    int                                   // older pages fetched to fill the screen on this visit (capped: each can be a slow network fetch)
+	layoutCache  map[*messages.UIMessage]*cachedLayout // per-message bubble layouts, reused while unchanged
+	bubbleMsgs   []*messages.UIMessage
 	selected     database.EventRowID
 	// anchor is the other end of a visual-mode range (v); 0 means none.
 	anchor database.EventRowID
@@ -503,9 +506,12 @@ func (view *MessageView) getIndexOffset(screen mauview.Screen, height, messageX 
 	if indexOffset <= -PaddingAtTop && view.clearedAt.IsZero() {
 		message := "Scroll up to load more messages."
 		if view.parent.Room.Paginating.Load() {
-			message = "Loading more messages..."
+			message = spinnerFrame(time.Now()) + " Loading older messages…"
 		}
-		widget.WriteLineSimpleColor(screen, message, messageX, 0, tcell.ColorGreen)
+		// Centred on the row right above the oldest loaded message (its date rule), in the date rule's colour.
+		width, _ := screen.Size()
+		x := max((width-runewidth.StringWidth(message))/2, 0)
+		widget.WriteLineSimpleColor(screen, message, x, -indexOffset-1, ColorStatusText)
 	}
 	return
 }
@@ -549,18 +555,21 @@ func (view *MessageView) Draw(screen mauview.Screen) {
 		view.scrollToSelectedLocked(height)
 	}
 
-	// Fill the viewport on open: if the loaded timeline is shorter than the
-	// screen, keep paginating until it fills or history runs out. Manual
-	// scroll-up only takes over beyond that. LoadMoreHistory's Paginating
-	// CompareAndSwap makes redraw-triggered retries harmless.
-	if view.TotalHeight() < height {
+	// Fill the viewport on open, but with at most maxAutoLoads pages: each can be a slow fetch from the network
+	// (Messenger waits up to 30 s), so beyond that scrolling up loads more, as the top line says.
+	if view.TotalHeight() < height && view.autoLoads < maxAutoLoads {
 		if room := view.parent.Room; room.HasMoreHistory() && !room.Paginating.Load() {
-			go view.parent.parent.LoadHistory(room.ID)
+			view.autoLoads++
+			fillScreen(view.parent.parent, room.ID)
 		}
 	}
 
 	if len(view.msgBuffer) == 0 {
-		widget.WriteLineSimple(screen, "It's quite empty in here.", 0, height)
+		text := "It's quite empty in here."
+		if view.parent.Room.Paginating.Load() {
+			text = spinnerFrame(time.Now()) + " Loading messages…"
+		}
+		widget.WriteLineSimple(screen, text, 0, max(height-1, 0)) // the last row: chats grow up from the bottom
 		return
 	}
 
@@ -702,7 +711,9 @@ func (view *MessageView) update(width int) {
 		prevTimeline = *view.prevTimeline
 	}
 
-	newBuffer := make([]*messages.UIMessage, 0, len(timeline)*2)
+	// Reused between passes (everything reading them holds view.lock): a long chat would otherwise allocate a buffer
+	// and a map the size of its history on every redraw.
+	newBuffer := view.msgBuffer[:0]
 	var lastRowIDInPrevTimeline database.EventRowID
 	if len(prevTimeline) > 0 {
 		lastRowIDInPrevTimeline = prevTimeline[len(prevTimeline)-1].RowID
@@ -714,11 +725,15 @@ func (view *MessageView) update(width int) {
 	var layouts map[*messages.UIMessage]*bubbleLayout
 	isDM := false
 	if bubbles {
-		layouts = make(map[*messages.UIMessage]*bubbleLayout, len(timeline))
+		layouts = view.layouts
+		if layouts == nil {
+			layouts = make(map[*messages.UIMessage]*bubbleLayout, len(timeline))
+		}
+		clear(layouts)
 		isDM = view.isDM()
 	}
 	var runPrev *messages.UIMessage
-	var bubbleMsgs []*messages.UIMessage
+	bubbleMsgs := view.bubbleMsgs[:0]
 	afterService := true
 	if !bare && !bubbles {
 		width -= view.SenderWidth + SenderMessageGap
@@ -726,6 +741,7 @@ func (view *MessageView) update(width int) {
 			width -= view.TimestampWidth + TimestampSenderGap
 		}
 	}
+	now := time.Now()
 	scrollOffset := view.GetScrollOffset()
 	newScrollOffset := scrollOffset
 	anchorRow, anchorRel, anchored := view.scrollAnchor(scrollOffset)
@@ -735,7 +751,7 @@ func (view *MessageView) update(width int) {
 		}
 		var height int
 		if bubbles {
-			lay := view.layoutBubble(msg, fullWidth, isDM, runPrev, afterService)
+			lay := view.layoutBubbleCached(msg, fullWidth, isDM, runPrev, afterService, now)
 			layouts[msg] = lay
 			bubbleMsgs = append(bubbleMsgs, msg)
 			height = lay.rows
@@ -803,9 +819,11 @@ func (view *MessageView) update(width int) {
 	}
 	if bubbles {
 		view.markRead(bubbleMsgs, layouts)
+		view.pruneLayoutCaches(layouts)
 	}
 	view.msgBuffer = newBuffer
 	view.layouts = layouts
+	view.bubbleMsgs = bubbleMsgs
 	view.totalHeight.Store(uint32(len(newBuffer)))
 	view.prevTimeline = timelinePtr
 }
