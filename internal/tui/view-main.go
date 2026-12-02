@@ -720,7 +720,10 @@ func (view *MainView) LoadHistory(roomID id.RoomID) {
 			return
 		}
 	}
+	loading := make(chan struct{})
+	go view.animateLoading(roomID, loading)
 	err := view.matrix.LoadMoreHistory(context.TODO(), roomID)
+	close(loading)
 	if errors.Is(err, client.ErrAlreadyPaginating) {
 		return // a load for this chat is still running; it'll render when done
 	} else if err != nil {
