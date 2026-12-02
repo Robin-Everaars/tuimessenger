@@ -420,6 +420,11 @@
           ],
           "type": "string"
         },
+        "show_logged_out": {
+          "default": false,
+          "description": "Show the chats of networks you're logged out of, dimmed, in the chat list and Ctrl+k; they're hidden by default and stay saved either way.",
+          "type": "boolean"
+        },
         "sidebar_on_start": {
           "default": true,
           "description": "Show the chat list sidebar when tuimessenger starts (Ctrl+s toggles it for the session).",
