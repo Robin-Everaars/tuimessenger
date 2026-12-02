@@ -238,30 +238,71 @@ func IsValidToken(s string) bool {
 }
 
 // Replace substitutes every :shortcode: in text with its emoji, with the
-// variation selectors Matrix expects. Unknown shortcodes are left alone.
+// variation selectors Matrix expects. Unknown shortcodes are left alone, and
+// so are ones inside a link or glued to a word ("sharepoint.com/:v:/" stays a link).
 func Replace(text string) string {
 	load()
 	var out strings.Builder
-	for {
-		start := strings.IndexByte(text, ':')
+	for len(text) > 0 {
+		// Whole whitespace-separated words, so a link is skipped as one piece.
+		i := strings.IndexAny(text, " \t\n\r")
+		if i == -1 {
+			i = len(text)
+		} else if i == 0 {
+			out.WriteByte(text[0])
+			text = text[1:]
+			continue
+		}
+		word := text[:i]
+		if isLink(word) {
+			out.WriteString(word)
+		} else {
+			out.WriteString(replaceInWord(word))
+		}
+		text = text[i:]
+	}
+	return out.String()
+}
+
+// isLink reports whether a word is (or contains) a URL, whose colons aren't shortcodes.
+func isLink(word string) bool {
+	return strings.Contains(word, "://") || strings.HasPrefix(strings.ToLower(word), "www.")
+}
+
+// replaceInWord replaces the shortcodes in one word that stand on their own: not right after or before a letter,
+// digit or slash ("abc:fire:", "12:100:5" and "/:v:/" stay as they are; "(:joy:)" and ":fire::fire:" don't).
+func replaceInWord(word string) string {
+	var out strings.Builder
+	var before byte // the byte before word, already written (0 at the start)
+	for len(word) > 0 {
+		start := strings.IndexByte(word, ':')
 		if start == -1 {
 			break
 		}
+		if start > 0 {
+			before = word[start-1]
+		}
 		end := start + 1
-		for end < len(text) && isShortcodeChar(text[end]) {
+		for end < len(word) && isShortcodeChar(word[end]) {
 			end++
 		}
-		if end < len(text) && text[end] == ':' && end > start+1 {
-			if emoji := byShortcode[strings.ToLower(text[start+1:end])]; emoji != "" {
-				out.WriteString(text[:start])
+		closed := end < len(word) && word[end] == ':' && end > start+1
+		alone := !isSolid(before) && (end+1 >= len(word) || !isSolid(word[end+1]) || word[end+1] == ':')
+		if closed && alone {
+			if emoji := byShortcode[strings.ToLower(word[start+1:end])]; emoji != "" {
+				out.WriteString(word[:start])
 				out.WriteString(variationselector.Add(emoji))
-				text = text[end+1:]
+				word, before = word[end+1:], 0
 				continue
 			}
 		}
-		out.WriteString(text[:end])
-		text = text[end:]
+		out.WriteString(word[:end])
+		word, before = word[end:], word[end-1]
 	}
-	out.WriteString(text)
+	out.WriteString(word)
 	return out.String()
+}
+
+func isSolid(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '/'
 }
