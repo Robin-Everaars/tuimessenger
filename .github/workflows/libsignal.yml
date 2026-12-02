@@ -64,13 +64,21 @@ jobs:
       MACOSX_DEPLOYMENT_TARGET: "12.0"
     steps:
       - name: build tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # libsignal's own CI pins this one; Ubuntu 22.04's protoc (3.12) can't read proto3 optional fields.
+          PROTOC_VERSION: "32.0"
         run: |
           # cargo and clang come with the runners; libsignal also needs protoc (and cmake for BoringSSL).
           if [ "${{ matrix.os }}" = linux ]; then
-            sudo apt-get update -q && sudo apt-get install -y -q protobuf-compiler cmake
+            sudo apt-get update -q && sudo apt-get install -y -q cmake unzip
+            arch=$([ "${{ matrix.arch }}" = arm64 ] && echo aarch_64 || echo x86_64)
+            gh release download "v$PROTOC_VERSION" -R protocolbuffers/protobuf -p "protoc-$PROTOC_VERSION-linux-$arch.zip" -O protoc.zip
+            sudo unzip -q -o protoc.zip -d /usr/local bin/protoc 'include/*' && rm protoc.zip
           else
             brew install protobuf cmake
           fi
+          protoc --version
       - name: build libsignal-ffi
         run: |
           git clone --depth 1 --branch "$LIBSIGNAL_VERSION" https://github.com/signalapp/libsignal.git

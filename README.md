@@ -15,7 +15,7 @@ https://github.com/user-attachments/assets/ae873a26-9749-4212-a7ee-1de875292123
   mouse.
 - **AI help when you want it:** let your coding agent read your chats and draft replies
   (`tuimessenger integration install claude`, `codex` or `opencode`).
-- **Light:** under 100 MB of RAM with all your networks connected, where desktop messengers often take 1.5–2 GB.
+- **Light:** about 100–200 MB of RAM with all your networks connected, where desktop messengers often take 1.5–2 GB.
 - **Local only:** no server of ours in between; see [Security and privacy](#security-and-privacy) for what is and isn't
   encrypted.
 
@@ -146,8 +146,9 @@ Every key can be changed in [`tuimessenger.yaml`](docs/config.md#keys).
   before attaching them to a bug report.
 - **The backend only listens on this computer** (`127.0.0.1:8008`) and needs the password you chose (only a bcrypt
   hash of it is stored). AI agents use a token of their own (`agent-token`), and read only when you ask your agent.
-  Don't point `-listen` at a network address: the API has no TLS. To use a backend on another machine, reach it
-  through an SSH tunnel or Tailscale.
+  The API has no TLS, so the backend refuses a `-listen` address other machines can reach. To use a backend on
+  another machine, reach it through an SSH tunnel or Tailscale (on a Tailscale address, `-allow-remote` lets it
+  listen there).
 - **What it can't protect against:** a program running as your user can read the data folder, as with any desktop
   messenger. If you think a session leaked, log out in the Networks panel, or remove the session in the official app
   (WhatsApp → Linked devices, Telegram → Active sessions); that makes the copied keys useless.
@@ -170,7 +171,6 @@ the Homebrew formula (`.github/workflows/release.yml`).
 
 ## What's next
 
-- Weechat
 - Line
 - Running the backend on another machine, like a Raspberry Pi, with the terminal app connecting to it.
 - More Linux testing: it builds and runs on x86_64 and arm64, but most use so far is on macOS. Reports welcome.
