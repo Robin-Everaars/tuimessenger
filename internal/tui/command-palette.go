@@ -138,6 +138,16 @@ func (p *CommandPalette) commandItems() []*paletteItem {
 		view.config.Save() // a small file; saving inline avoids racing the next change
 		toasts.Show(toastSuccess, "File picker: "+nextPicker)
 	}))
+	player, nextPlayer := "window", "terminal"
+	if view.config.Preferences.VideoPlayer == "terminal" {
+		player, nextPlayer = "terminal", "window"
+	}
+	items = append(items, cmd("Video player: "+player+" → "+nextPlayer, "", func() {
+		view.config.Preferences.VideoPlayer = map[string]string{"window": "", "terminal": "terminal"}[nextPlayer]
+		pinnedNote("video_player")
+		view.config.Save() // a small file; saving inline avoids racing the next change
+		toasts.Show(toastSuccess, "Video player: "+nextPlayer)
+	}).with("mpv video gif play movie"))
 	onStart := view.config.Preferences.SidebarOnStart
 	items = append(items, cmd("Show sidebar on startup: "+onOff(onStart)+" → "+onOff(!onStart), "", func() {
 		view.config.Preferences.SidebarOnStart = !onStart

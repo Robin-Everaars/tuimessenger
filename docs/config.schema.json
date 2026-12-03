@@ -439,6 +439,15 @@
             "off"
           ],
           "type": "string"
+        },
+        "video_player": {
+          "default": "window",
+          "description": "Where mpv plays videos and GIFs (p): in its own window (smooth), or inside the terminal (no extra window, but choppy: the terminal gets every frame as an image). Without a desktop (SSH) it's always the terminal.",
+          "enum": [
+            "window",
+            "terminal"
+          ],
+          "type": "string"
         }
       },
       "type": "object"

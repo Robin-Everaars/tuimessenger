@@ -32,7 +32,7 @@ func TestToolHint(t *testing.T) {
 			t.Errorf("%s: %q, want %q", c.goos, got, c.want)
 		}
 	}
-	if got := toolHint("mpv", "darwin", only()); got != "Install mpv for playing GIFs and videos in the terminal: brew install mpv" {
+	if got := toolHint("mpv", "darwin", only()); got != "Install mpv for playing GIFs and videos: brew install mpv" {
 		t.Errorf("mpv: %q", got)
 	}
 }

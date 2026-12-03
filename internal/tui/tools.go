@@ -10,7 +10,7 @@ import (
 // toolUses is what each optional program is for.
 var toolUses = map[string]string{
 	"ffmpeg":       "GIF and video previews",
-	"mpv":          "playing GIFs and videos in the terminal",
+	"mpv":          "playing GIFs and videos",
 	"zenity":       "the file dialog for attachments",
 	"wl-clipboard": "pasting copied files and images",
 	"xclip":        "pasting copied files and images",
