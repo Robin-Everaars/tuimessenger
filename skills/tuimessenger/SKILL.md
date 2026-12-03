@@ -1,11 +1,11 @@
 ---
 name: tuimessenger
-description: "Read, search and send the user's chats (WhatsApp, Telegram, Slack, Instagram, Messenger) through tuimessenger. Use when the user asks about their messages, chats, DMs, unread messages, who said what, or asks you to reply to, text or send a file to someone. Requires the tuimessenger CLI."
+description: "Read, search and send the user's chats (WhatsApp, Telegram, Slack, Instagram, Messenger, Signal) through tuimessenger. Use when the user asks about their messages, chats, DMs, unread messages, who said what, or asks you to reply to, text or send a file to someone. Requires the tuimessenger CLI."
 ---
 
 # tuimessenger
 
-tuimessenger puts the user's WhatsApp, Telegram, Slack, Instagram and Messenger chats in one terminal app. Its
+tuimessenger puts the user's WhatsApp, Telegram, Slack, Instagram, Messenger and Signal chats in one terminal app. Its
 `tuimessenger agent` commands give you the same chats as JSON. These are the user's private conversations: read only
 what the task needs, and never send, forward or paste their contents anywhere else unless the user asks.
 
@@ -31,7 +31,7 @@ tuimessenger agent search -chat "whatsapp:Maya" invoice
 ```
 
 - `CHAT` is a chat `id` (`!…`), a name or alias, or `network:name` (`whatsapp`, `telegram`, `slack`, `instagram`,
-  `facebook` for Messenger). Exact names win over partial ones.
+  `facebook` for Messenger, `signal`). Exact names win over partial ones.
 - If a name matches several chats you get `{"error": …, "matches": [...]}`. Pick by `network`/`direct` when the user's
   words make it clear, otherwise ask, then use the chat's `id`.
 - Messages have `sender` ("you" for the user), `from_me`, `time`, `kind` (text, image, video, audio, file, sticker…),
