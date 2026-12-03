@@ -371,6 +371,7 @@ func (config *Config) ApplyPreferences(uf *UserFile) []string {
 		v := *value
 		// Readable names for the empty defaults.
 		if (key == "timestamp_style" && v.Value == "relative") || (key == "file_picker" && v.Value == "finder") ||
+			(key == "video_player" && v.Value == "window") ||
 			((key == "inline_url_mode" || key == "image_protocol") && v.Value == "auto") {
 			v.Value = ""
 		}
