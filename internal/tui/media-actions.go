@@ -410,7 +410,20 @@ func (view *RoomView) SaveOrOpenMedia(msg *messages.FileMessage, openIt bool) {
 	} else if openIt {
 		_ = open.Open(path)
 	} else {
-		view.AddServiceMessage("Saved to %s", path)
+		view.AddServiceMessage("Saved to %s", homeShort(path))
 	}
 	view.parent.parent.Render()
+}
+
+// homeShort writes a path in your home folder as ~/…: shorter, and screenshots don't show your user name.
+func homeShort(path string) string {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return path
+	}
+	rel, err := filepath.Rel(home, path)
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return path
+	}
+	return filepath.Join("~", rel)
 }
