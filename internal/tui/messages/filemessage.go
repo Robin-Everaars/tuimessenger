@@ -614,7 +614,7 @@ func (msg *FileMessage) Height() int {
 	return base + len(msg.captionLines)
 }
 
-func (msg *FileMessage) Draw(screen mauview.Screen, _ *UIMessage) {
+func (msg *FileMessage) Draw(screen mauview.Screen, uiMsg *UIMessage) {
 	if msg.voiceRow {
 		msg.drawVoice(screen)
 		return
@@ -630,7 +630,12 @@ func (msg *FileMessage) Draw(screen mauview.Screen, _ *UIMessage) {
 		rows, drewKitty = msg.kittyRows, true
 	} else if msg.kittyRows > 0 {
 		img := kittyImageFor(msg.URL.String())
-		if kittyEnsurePlaced(img, msg.kittyPNG, msg.kittyCols, msg.kittyRows) {
+		if len(msg.kittyPNG) == 0 && !kittyTransmitted(msg.URL.String()) {
+			// The terminal lost it (see ForgetKittyImages) and our copy was dropped: fetch it again, keep its space.
+			msg.downloaded = false
+			msg.DownloadPreview(uiMsg)
+			rows, drewKitty = msg.kittyRows, true
+		} else if kittyEnsurePlaced(img, msg.kittyPNG, msg.kittyCols, msg.kittyRows) {
 			msg.kittyPNG = nil // the terminal keeps the image now
 			// Foreground color carries the image ID; diacritics carry the
 			// cell's position in the virtual placement grid.
