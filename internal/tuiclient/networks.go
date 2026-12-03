@@ -2,6 +2,7 @@ package tuiclient
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"maunium.net/go/mautrix"
@@ -12,8 +13,15 @@ import (
 
 var _ client.NetworkSettings = (*Backend)(nil)
 
+// errNotLoggedIn: before the first login the client doesn't know the backend's address yet.
+var errNotLoggedIn = errors.New("not logged in to the backend yet")
+
 // Networks asks the backend which chat networks run, how they're connected, and their settings.
 func (b *Backend) Networks(ctx context.Context) ([]client.Network, error) {
+	// The chat list's background check runs from the start, also on the setup screen of a first launch.
+	if b.hc.Client.HomeserverURL == nil {
+		return nil, errNotLoggedIn
+	}
 	var resp struct {
 		Networks []client.Network `json:"networks"`
 	}

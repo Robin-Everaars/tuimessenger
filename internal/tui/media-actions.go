@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -246,7 +247,7 @@ func (view *RoomView) PlayMedia(msg *messages.FileMessage) {
 		return
 	}
 	if isVideo {
-		view.playVideoInTerminal(path, true)
+		view.playVideo(path, true)
 		return
 	}
 	cmd := mediaPlayerCommand(path)
@@ -305,7 +306,7 @@ func (view *RoomView) PlayGIF(msg *messages.FileMessage) {
 		view.parent.parent.Render()
 		return
 	}
-	view.playVideoInTerminal(path, true, gifMpvArgs...)
+	view.playVideo(path, true, gifMpvArgs...)
 }
 
 // playLink plays a post's video from its URL. mpv streams it in the terminal
@@ -315,7 +316,7 @@ func (view *RoomView) PlayGIF(msg *messages.FileMessage) {
 // old for Instagram.
 func (view *RoomView) playLink(url string) {
 	if _, err := exec.LookPath("mpv"); err == nil {
-		view.playVideoInTerminal(url, false)
+		view.playVideo(url, false)
 		return
 	}
 	hintMissingTool("mpv")
@@ -353,29 +354,44 @@ func (view *RoomView) playLink(url string) {
 		_ = open.Open(url)
 		return
 	}
-	view.AddServiceMessage("%s (install mpv to play inside the terminal)", systemPlayer())
+	view.AddServiceMessage("%s (install mpv to play it here)", systemPlayer())
 	view.parent.parent.Render()
 	_ = open.Open(path)
 }
 
-// playVideoInTerminal suspends the TUI and hands the terminal to mpv with
-// its kitty-graphics output, so the video renders inside the terminal with
-// mpv's own controls: space pauses, arrows seek, q returns to the chat.
-// tcell and mpv cannot share the tty, which is why the TUI must step aside.
+// playVideo plays a video or GIF with mpv: in mpv's own window (the default, smooth), or inside the terminal with
+// video_player: terminal, where the TUI steps aside because tcell and mpv can't share the tty. Esc or q closes it.
 // target is a local file (deleted afterwards when isFile) or a URL.
-func (view *RoomView) playVideoInTerminal(target string, isFile bool, mpvArgs ...string) {
+func (view *RoomView) playVideo(target string, isFile bool, mpvArgs ...string) {
 	mpv, err := exec.LookPath("mpv")
 	if err != nil {
-		// No in-terminal player; hand the file to the system instead.
+		// No mpv; hand the file to the system instead.
 		hintMissingTool("mpv")
 		_ = open.Open(target)
 		return
 	}
 	StopPlayback()
+	inTerminal := (view.config != nil && view.config.Preferences.VideoPlayer == "terminal") || !hasDesktop()
+	args := append(mpvArgsFor(inTerminal, escQuitScript(), mpvArgs), target)
+	if !inTerminal {
+		// Its own window: the chat keeps running meanwhile.
+		cmd := exec.Command(mpv, args...)
+		if err = cmd.Start(); err != nil {
+			view.AddServiceMessage("Couldn't start mpv: %v", err)
+			view.parent.parent.Render()
+			return
+		}
+		go func() {
+			_ = cmd.Wait()
+			if isFile {
+				_ = os.Remove(target)
+			}
+		}()
+		return
+	}
 	view.parent.parent.app.Suspend(func() {
 		print("\033[2J\033[0;0H")
-		args := append([]string{"--vo=kitty", "--really-quiet"}, mpvArgs...)
-		cmd := exec.Command(mpv, append(args, target)...)
+		cmd := exec.Command(mpv, args...)
 		cmd.Stdin = os.Stdin
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
@@ -385,6 +401,49 @@ func (view *RoomView) playVideoInTerminal(target string, isFile bool, mpvArgs ..
 		}
 	})
 	view.parent.parent.Render()
+}
+
+// mpvArgsFor is mpv's command line before the file: its own window, or the terminal (kitty graphics).
+func mpvArgsFor(inTerminal bool, script string, extra []string) []string {
+	args := []string{"--really-quiet"}
+	if script != "" {
+		args = append(args, "--script="+script)
+	}
+	if inTerminal {
+		// The terminal gets every frame as an image; half the frames is half the data.
+		args = append(args, "--vo=kitty", "--vf=fps=15")
+	} else {
+		args = append(args, "--force-window=immediate")
+	}
+	return append(args, extra...)
+}
+
+// hasDesktop reports whether a window can open: always on macOS, on Linux only with an X11 or Wayland display.
+func hasDesktop() bool {
+	if runtime.GOOS != "linux" {
+		return true
+	}
+	return os.Getenv("DISPLAY") != "" || os.Getenv("WAYLAND_DISPLAY") != ""
+}
+
+// escQuitLua makes Esc close mpv like everything else in tuimessenger (mpv's own Esc only leaves fullscreen).
+const escQuitLua = `mp.add_forced_key_binding("ESC", "tuimessenger-esc-quit", function() mp.command("quit") end)
+`
+
+var (
+	escScriptOnce sync.Once
+	escScriptPath string
+)
+
+// escQuitScript writes escQuitLua once per run and returns its path ("" if it can't, then only q quits).
+func escQuitScript() string {
+	escScriptOnce.Do(func() {
+		path := filepath.Join(os.TempDir(), "tuimessenger-mpv-esc.lua")
+		if os.WriteFile(path, []byte(escQuitLua), 0o600) == nil {
+			escScriptPath = path
+		}
+	})
+	return escScriptPath
 }
 
 // SaveOrOpenMedia downloads a media message to ~/Downloads, optionally
@@ -410,7 +469,20 @@ func (view *RoomView) SaveOrOpenMedia(msg *messages.FileMessage, openIt bool) {
 	} else if openIt {
 		_ = open.Open(path)
 	} else {
-		view.AddServiceMessage("Saved to %s", path)
+		view.AddServiceMessage("Saved to %s", homeShort(path))
 	}
 	view.parent.parent.Render()
+}
+
+// homeShort writes a path in your home folder as ~/…: shorter, and screenshots don't show your user name.
+func homeShort(path string) string {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return path
+	}
+	rel, err := filepath.Rel(home, path)
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return path
+	}
+	return filepath.Join("~", rel)
 }

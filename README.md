@@ -5,7 +5,7 @@
 <h1 align="center">tuimessenger</h1>
 
 <p align="center">
-All your networks in one terminal app: WhatsApp, Telegram, Slack, Instagram and Messenger.
+All your networks in one terminal app: WhatsApp, Telegram, Slack, Instagram, Messenger and Signal.
 </p>
 
 https://github.com/user-attachments/assets/ae873a26-9749-4212-a7ee-1de875292123
@@ -15,7 +15,7 @@ https://github.com/user-attachments/assets/ae873a26-9749-4212-a7ee-1de875292123
   mouse.
 - **AI help when you want it:** let your coding agent read your chats and draft replies
   (`tuimessenger integration install claude`, `codex` or `opencode`).
-- **Light:** under 100 MB of RAM with all your networks connected, where desktop messengers often take 1.5–2 GB.
+- **Light:** about 100–200 MB of RAM with all your networks connected, where desktop messengers often take 1.5–2 GB.
 - **Local only:** no server of ours in between; see [Security and privacy](#security-and-privacy) for what is and isn't
   encrypted.
 
@@ -65,12 +65,13 @@ is used as the file picker when it's installed.
 1. **Start it:** `tuimessenger tui`, choose **Complete setup** (backend and client on this machine) and pick a
    password. The password protects the local server; other clients on this machine log in with it.
 2. **Connect your networks:** Ctrl+p → **Networks** → pick one and follow the steps: a QR code or pairing code for
-   WhatsApp, phone number and code for Telegram, a browser login for Slack, Instagram and Messenger (Messenger can
-   also log in with username and password, as its Android app). Messenger starts off: pick it and press Enter to turn
-   it on. The browser login opens Chrome, Chromium, Brave, Edge or Helium (`TUIMESSENGER_BROWSER` picks another) and
-   closes it when you're done; without one, you paste the cookies instead. For Telegram, first create your keys: log
-   in at [my.telegram.org](https://my.telegram.org) → API development tools → create an app (any name) → paste
-   `api_id` and `api_hash` into the Networks panel.
+   WhatsApp, a QR code for Signal (Signal → Settings → Linked devices), phone number and code for Telegram, a browser
+   login for Slack, Instagram and Messenger (Messenger can also log in with username and password, as its Android
+   app). Messenger and Signal start off: pick one and press Enter to turn it on. The browser login opens Chrome,
+   Chromium, Brave, Edge or Helium (`TUIMESSENGER_BROWSER` picks another) and closes it when you're done; without
+   one, you paste the cookies instead. For Telegram, first create your keys: log in at
+   [my.telegram.org](https://my.telegram.org) → API development tools → create an app (any name) → paste `api_id` and
+   `api_hash` into the Networks panel.
 3. **Chat:** Ctrl+k jumps to any chat, Enter sends, Ctrl+p shows every command and key.
 
 ## Keep the backend running
@@ -128,25 +129,26 @@ Every key can be changed in [`tuimessenger.yaml`](docs/config.md#keys).
 - Logs: `tuimessenger.log` (backend), `terminal.log` and `client.log` (client), and `crash.log`, which keeps the
   stack trace if the app ever crashes. Please attach it to bug reports.
 - macOS notifications come from small apps tuimessenger sets up in `~/.local/opt/tuimessenger/notifiers`: one per
-  network (WhatsApp, Telegram, Slack, Instagram, Messenger), so each shows its own icon and can be muted on its own
-  in System Settings → Notifications, and `tuimessenger.app` for the rest. The first notification from each asks for
-  permission; closing that prompt with × counts as "Don't Allow". To turn them back on: System Settings →
+  network (WhatsApp, Telegram, Slack, Instagram, Messenger, Signal), so each shows its own icon and can be muted on
+  its own in System Settings → Notifications, and `tuimessenger.app` for the rest. The first notification from each
+  asks for permission; closing that prompt with × counts as "Don't Allow". To turn them back on: System Settings →
   Notifications → the network's entry (e.g. WhatsApp) → Allow notifications.
 
 ## Security and privacy
 
 - **No third-party server in between.** The bridges run inside tuimessenger on your machine and connect straight to
   each network: WhatsApp with its end-to-end encryption (messages are decrypted on your machine, like on any linked
-  device), Telegram over MTProto, Slack and Instagram over HTTPS, and Messenger over HTTPS, with its encrypted chats
-  end-to-end encrypted like WhatsApp's.
+  device), Signal end-to-end encrypted the same way, Telegram over MTProto, Slack and Instagram over HTTPS, and
+  Messenger over HTTPS, with its encrypted chats end-to-end encrypted like WhatsApp's.
 - **Not encrypted at rest.** Chats, media and network sessions (keys and cookies, never passwords) sit unencrypted
   in the [data folder](#where-things-are), readable only by your user. Use full-disk encryption (FileVault, LUKS).
 - **Logs are detailed** and can include message details. They're readable only by your user, but read through them
   before attaching them to a bug report.
 - **The backend only listens on this computer** (`127.0.0.1:8008`) and needs the password you chose (only a bcrypt
   hash of it is stored). AI agents use a token of their own (`agent-token`), and read only when you ask your agent.
-  Don't point `-listen` at a network address: the API has no TLS. To use a backend on another machine, reach it
-  through an SSH tunnel or Tailscale.
+  The API has no TLS, so the backend refuses a `-listen` address other machines can reach. To use a backend on
+  another machine, reach it through an SSH tunnel or Tailscale (on a Tailscale address, `-allow-remote` lets it
+  listen there).
 - **What it can't protect against:** a program running as your user can read the data folder, as with any desktop
   messenger. If you think a session leaked, log out in the Networks panel, or remove the session in the official app
   (WhatsApp → Linked devices, Telegram → Active sessions); that makes the copied keys useless.
@@ -169,9 +171,6 @@ the Homebrew formula (`.github/workflows/release.yml`).
 
 ## What's next
 
-- Signal.
-- Messenger
-- Weechat
 - Line
 - Running the backend on another machine, like a Raspberry Pi, with the terminal app connecting to it.
 - More Linux testing: it builds and runs on x86_64 and arm64, but most use so far is on macOS. Reports welcome.

@@ -33,6 +33,7 @@ type Application struct {
 	stop         chan struct{}
 	waitForStop  chan struct{}
 	alwaysClear  bool
+	onResume     func()
 }
 
 const queueSize = 255
@@ -172,6 +173,9 @@ func (app *Application) Start() error {
 					os.Exit(40)
 				}
 				keys.enable()
+				if app.onResume != nil {
+					app.onResume()
+				}
 				redraw = true
 				clear = true
 			}
@@ -224,6 +228,11 @@ type redrawUpdate struct{}
 
 type setRootUpdate struct {
 	newRoot mauview.Component
+}
+
+// SetOnResume sets what runs when the screen comes back from Suspend, before it's redrawn.
+func (app *Application) SetOnResume(fn func()) {
+	app.onResume = fn
 }
 
 func (app *Application) Suspend(wait func()) {

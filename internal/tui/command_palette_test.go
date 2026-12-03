@@ -185,3 +185,60 @@ func TestPaletteIsAGreenPanel(t *testing.T) {
 		t.Error("one padding row under the prompt, then the panel ends")
 	}
 }
+
+// Searching by what you want to do, in any word order, finds the item that does it.
+func TestPaletteSearchByIntent(t *testing.T) {
+	p := &CommandPalette{flat: true}
+	p.items = []*paletteItem{
+		{section: sectionCommands, title: "Networks", detail: "log in, log out, Telegram keys", keywords: networksKeywords},
+		{section: sectionCommands, title: "Mute this chat"},
+		{section: sectionCommands, title: "Resync with server", keywords: "refresh reload sync"},
+		{section: sectionChats, title: "Maya", keywords: "WhatsApp"},
+		{section: sectionChats, title: "Maya", alias: "sis", keywords: "Telegram"},
+		{section: sectionChats, title: "Peter", keywords: "Slack"},
+	}
+	first := func(query string) *paletteItem {
+		t.Helper()
+		p.query = []rune(query)
+		p.refilter()
+		if p.selected < 0 {
+			return nil
+		}
+		return p.rows[p.selected].item
+	}
+	for _, q := range []string{"logout whatsapp", "whatsapp logout", "log out", "sign out", "relogin", "disconnect signal",
+		"login telegram", "scan qr"} {
+		if got := first(q); got == nil || got.title != "Networks" {
+			t.Errorf("%q: got %v, want Networks", q, got)
+		}
+	}
+	if got := first("maya telegram"); got == nil || got.keywords != "Telegram" {
+		t.Errorf("maya telegram: got %+v", got)
+	}
+	if got := first("whatsapp maya"); got == nil || got.keywords != "WhatsApp" {
+		t.Errorf("whatsapp maya: got %+v", got)
+	}
+	// One word still ranks titles first, and hidden words never match fuzzily ("rws" isn't in the Networks words).
+	if got := first("mute"); got == nil || got.title != "Mute this chat" {
+		t.Errorf("mute: got %+v", got)
+	}
+	p.query = []rune("rws")
+	p.refilter()
+	for _, r := range p.rows {
+		if r.item != nil && r.item.title == "Networks" {
+			t.Error("rws matched Networks through its keywords")
+		}
+	}
+	if got := first("zz qq"); got != nil {
+		t.Errorf("every word has to match: got %+v", got)
+	}
+}
+
+// A phrase that matches as a whole ranks before an item that only matches word by word.
+func TestPaletteSearchPhraseFirst(t *testing.T) {
+	phrase := itemScore(&paletteItem{title: "Mark chat read"}, "chat read")
+	words := itemScore(&paletteItem{title: "Read receipts", keywords: "chat"}, "chat read")
+	if phrase < 0 || words < 0 || phrase >= words {
+		t.Errorf("phrase %d should beat words %d", phrase, words)
+	}
+}

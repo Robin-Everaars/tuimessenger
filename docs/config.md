@@ -193,6 +193,7 @@ Generated from tuimessenger's code, so it's always complete.
 | Preference | Default | Values | Description |
 |---|---|---|---|
 | `file_picker` | `finder` | `finder`, `yazi` | What /upload and the attach key open to pick files: the system dialog (Finder on macOS, zenity on Linux) or yazi in the terminal. |
+| `video_player` | `window` | `window`, `terminal` | Where mpv plays videos and GIFs (p): in its own window (smooth), or inside the terminal (no extra window, but choppy: the terminal gets every frame as an image). Without a desktop (SSH) it's always the terminal. |
 | `sidebar_on_start` | `true` | `true`, `false` | Show the chat list sidebar when tuimessenger starts (Ctrl+s toggles it for the session). |
 | `hide_aliases` | `false` | `true`, `false` | Keep your chat aliases out of lists and headers; they still match when searching. |
 | `hide_timestamp` | `false` | `true`, `false` | Hide message times in the classic layout. |
@@ -205,6 +206,7 @@ Generated from tuimessenger's code, so it's always complete.
 | `inline_url_mode` | `auto` | `auto`, `enable`, `disable` | Clickable links (OSC 8): auto turns them on in terminals known to support them (Ghostty, kitty, iTerm2, foot, VTE). |
 | `image_protocol` | `auto` | `auto`, `kitty`, `ansi` | How images are drawn: auto uses the kitty graphics protocol where it works (kitty, Ghostty…), ansi uses coloured half-blocks everywhere. |
 | `enable_panels` | `false` | `true`, `false` | Draw the chat list, the member list and the message box as titled panels, and each message on a card of its own. |
+| `show_logged_out` | `false` | `true`, `false` | Show the chats of networks you're logged out of, dimmed, in the chat list and Ctrl+k; they're hidden by default and stay saved either way. |
 | `classic_layout` | `false` | `true`, `false` | Time and name columns instead of chat bubbles (yours right, theirs left). |
 | `timestamp_style` | `relative` | `relative`, `absolute`, `off` | Times on chat bubbles: relative (now, 5m, 3h), absolute (22:16), or off (only on the selected message). |
 | `backspace1_removes_word` | `true` | `true`, `false` | Backspace deletes a whole word (in terminals that send it as ^H, e.g. Ctrl+Backspace in some). |

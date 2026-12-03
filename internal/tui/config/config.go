@@ -39,13 +39,14 @@ import (
 
 // UserPreferences are the preferences: in terminal.yaml (Ctrl+p changes them) and settable in tuimessenger.yaml.
 // doc and enum describe them for the schema, the docs and the checks; user:"-" keeps one out of tuimessenger.yaml
-// (unused, or overwritten at startup). enum lists the YAML spellings; "relative" and "finder" mean "".
+// (unused, or overwritten at startup). enum lists the YAML spellings; "relative", "finder" and "window" mean "".
 type UserPreferences struct {
 	HideUserList bool `yaml:"hide_user_list" user:"-"`
 	// ShowUserList turns on the member list (Ctrl+b); off by default.
 	ShowUserList         bool   `yaml:"-"`
 	HideRoomList         bool   `yaml:"hide_room_list" user:"-"`
 	FilePicker           string `yaml:"file_picker" enum:"finder,yazi" default:"finder" doc:"What /upload and the attach key open to pick files: the system dialog (Finder on macOS, zenity on Linux) or yazi in the terminal."`
+	VideoPlayer          string `yaml:"video_player" enum:"window,terminal" default:"window" doc:"Where mpv plays videos and GIFs (p): in its own window (smooth), or inside the terminal (no extra window, but choppy: the terminal gets every frame as an image). Without a desktop (SSH) it's always the terminal."`
 	SidebarOnStart       bool   `yaml:"sidebar_on_start" default:"true" doc:"Show the chat list sidebar when tuimessenger starts (Ctrl+s toggles it for the session)."`
 	HideAliases          bool   `yaml:"hide_aliases" doc:"Keep your chat aliases out of lists and headers; they still match when searching."`
 	HideTimestamp        bool   `yaml:"hide_timestamp" doc:"Hide message times in the classic layout."`
@@ -63,6 +64,7 @@ type UserPreferences struct {
 	// ImageProtocol: "" auto-detects kitty graphics, "kitty" forces it, "ansi" forces half-blocks.
 	ImageProtocol string `yaml:"image_protocol" enum:"auto,kitty,ansi" default:"auto" doc:"How images are drawn: auto uses the kitty graphics protocol where it works (kitty, Ghostty…), ansi uses coloured half-blocks everywhere."`
 	EnablePanels  bool   `yaml:"enable_panels" doc:"Draw the chat list, the member list and the message box as titled panels, and each message on a card of its own."`
+	ShowLoggedOut bool   `yaml:"show_logged_out" doc:"Show the chats of networks you're logged out of, dimmed, in the chat list and Ctrl+k; they're hidden by default and stay saved either way."`
 	ClassicLayout bool   `yaml:"classic_layout" doc:"Time and name columns instead of chat bubbles (yours right, theirs left)."`
 	// TimestampStyle for bubbles: "" (relative: now, 5m, 3h, 2d), "absolute", "off".
 	TimestampStyle string `yaml:"timestamp_style" enum:"relative,absolute,off" default:"relative" doc:"Times on chat bubbles: relative (now, 5m, 3h), absolute (22:16), or off (only on the selected message)."`

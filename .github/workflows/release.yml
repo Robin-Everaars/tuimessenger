@@ -13,6 +13,7 @@ on:
       - Makefile
       - go.mod
       - VERSION
+      - scripts/libsignal-version.sh
   workflow_dispatch:
 
 permissions:
@@ -47,14 +48,34 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      - name: libsignal
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Signal's Rust library, built once per version by the libsignal workflow; linked statically below.
+          v=$(scripts/libsignal-version.sh)
+          lib="$RUNNER_TEMP/libsignal" && mkdir -p "$lib"
+          file="libsignal_ffi-${{ matrix.os }}-${{ matrix.arch }}.a"
+          if ! gh release download "libsignal-$v" -R "$GITHUB_REPOSITORY" -D "$lib" -p "$file" -p libsignal-checksums.txt; then
+            echo "::error::no libsignal-$v pre-release: run the libsignal workflow first (Actions → libsignal)"
+            exit 1
+          fi
+          (cd "$lib" && grep " $file\$" libsignal-checksums.txt | shasum -a 256 -c -)
+          mv "$lib/$file" "$lib/libsignal_ffi.a"
+          echo "CGO_LDFLAGS=-L$lib" >> "$GITHUB_ENV"
+          if [ "${{ matrix.os }}" = linux ]; then sudo apt-get update -q && sudo apt-get install -y -q zlib1g-dev; fi
       - name: build
-        run: make build VERSION="$VERSION"
+        run: make build VERSION="$VERSION" TAGS=goolm,sqlite_fts5,signal
       - name: check
         run: |
           ./tuimessenger version
           test "$(go env GOOS)/$(go env GOARCH)" = "${{ matrix.os }}/${{ matrix.arch }}"
           if [ -n "$VERSION" ]; then ./tuimessenger version | grep -q "^tuimessenger $VERSION "; fi
-          if [ "${{ matrix.os }}" = linux ]; then ldd tuimessenger; fi
+          # Signal is in, and libsignal is linked into the binary (nothing for users to install).
+          go tool nm tuimessenger | grep -q 'mautrix-signal/pkg/connector' || { echo "no Signal in the binary"; exit 1; }
+          if [ "${{ matrix.os }}" = linux ]; then deps=$(ldd tuimessenger); else deps=$(otool -L tuimessenger); fi
+          echo "$deps"
+          if echo "$deps" | grep -qi signal; then echo "libsignal is linked dynamically"; exit 1; fi
       - name: package
         run: |
           name="tuimessenger_${VERSION:-dev}_${{ matrix.os }}_${{ matrix.arch }}"

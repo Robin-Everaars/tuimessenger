@@ -18,6 +18,16 @@ func TestReplace(t *testing.T) {
 		{"a :: b", "a :: b"},
 		{":fire::fire:", variationselector.Add("🔥") + variationselector.Add("🔥")},
 		{"ratio 1:2 and 3:4", "ratio 1:2 and 3:4"},
+		// Links and words keep their colons: a SharePoint link has :v: (✌️) in its path.
+		{"https://x.sharepoint.com/:v:/g/a", "https://x.sharepoint.com/:v:/g/a"},
+		{"see www.example.com/:fire:/x", "see www.example.com/:fire:/x"},
+		{"abc:fire: x", "abc:fire: x"},
+		{":fire:abc", ":fire:abc"},
+		{"at 12:100:5", "at 12:100:5"},
+		{"(:joy:)", "(" + variationselector.Add("😂") + ")"},
+		{"done :fire:!", "done " + variationselector.Add("🔥") + "!"},
+		{"line one\n:fire:", "line one\n" + variationselector.Add("🔥")},
+		{"link https://a.b/:v: then :fire:", "link https://a.b/:v: then " + variationselector.Add("🔥")},
 	}
 	for _, c := range cases {
 		if got := Replace(c.in); got != c.want {

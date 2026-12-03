@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -90,6 +91,57 @@ func (view *MainView) OpenNetworks() {
 	view.ShowModal(p)
 	view.parent.Render()
 	go p.reload("")
+	go p.keepFresh()
+}
+
+// netRefreshInterval is how often the open panel asks again: a network that just logged in is still connecting
+// for a moment, and one can also connect or drop on its own.
+var netRefreshInterval = 2 * time.Second
+
+// keepFresh refreshes the list's states until the panel closes.
+func (p *NetworksPanel) keepFresh() {
+	defer debug.Recover()
+	ticker := time.NewTicker(netRefreshInterval)
+	defer ticker.Stop()
+	for range ticker.C {
+		p.mu.Lock()
+		closed := p.closed
+		p.mu.Unlock()
+		if closed {
+			return
+		}
+		p.refreshStates()
+	}
+}
+
+// refreshStates updates the networks shown in the list, keeping the selection on the same network; it leaves any
+// other screen (a login, a confirmation) alone.
+func (p *NetworksPanel) refreshStates() {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	networks, err := p.api.Networks(ctx)
+	if err != nil {
+		return
+	}
+	noteNetworks(networks)
+	p.mu.Lock()
+	if p.closed || p.busy || p.state != netList || reflect.DeepEqual(networks, p.networks) {
+		p.mu.Unlock()
+		return
+	}
+	selected := ""
+	if p.selected < len(p.networks) {
+		selected = p.networks[p.selected].Name
+	}
+	p.networks = networks
+	for i, n := range networks {
+		if n.Name == selected {
+			p.selected = i
+		}
+	}
+	p.selected = min(p.selected, max(len(networks)-1, 0))
+	p.mu.Unlock()
+	p.render()
 }
 
 func (p *NetworksPanel) render() { p.redraw() }
@@ -106,6 +158,7 @@ func (p *NetworksPanel) reload(focusName string) {
 		p.errText = "Couldn't load networks: " + apiErrorText(err)
 	} else {
 		p.networks = networks
+		noteNetworks(networks)
 	}
 	p.state, p.selected = netList, 0
 	for i, n := range p.networks {
