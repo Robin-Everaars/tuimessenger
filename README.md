@@ -8,7 +8,7 @@
 All your networks in one terminal app: WhatsApp, Telegram, Slack, Instagram, Messenger and Signal.
 </p>
 
-https://github.com/user-attachments/assets/ae873a26-9749-4212-a7ee-1de875292123
+https://github.com/user-attachments/assets/60fc3cf3-95d9-4d78-9285-aac531cbbcae
 
 - **Every network in one app**, with your chats, sessions and media kept on your machine.
 - **Keyboard first:** Ctrl+k jumps to any chat, Ctrl+p has every command; reply, react and open photos without the
