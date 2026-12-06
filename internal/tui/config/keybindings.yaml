@@ -58,6 +58,7 @@ visual:
     'o': open_external
     'd': download
     'i': info
+    'g': goto_reply
     'h': hide
     'v': range
     # Ctrl+; (which arrives as Ctrl+_) leaves visual mode at once.

@@ -316,6 +316,7 @@
               "hide",
               "range",
               "clear",
+              "goto_reply",
               "exit",
               "none"
             ],

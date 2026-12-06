@@ -63,6 +63,7 @@ var Actions = map[string][]Action{
 		{"hide", "Hide it in tuimessenger (/unclear brings it back)"},
 		{"range", "Start or end a range, like vim's visual mode"},
 		{"clear", "Drop the range, or leave visual mode"},
+		{"goto_reply", "Jump to the message it replies to"},
 		{"exit", "Leave visual mode"},
 	},
 	"modal": {
