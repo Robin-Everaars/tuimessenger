@@ -325,6 +325,7 @@ Every action and its default keys, by table. Keys are written like `Ctrl+k`, `Al
 | `hide` | `h` | Hide it in tuimessenger (/unclear brings it back) |
 | `range` | `v` | Start or end a range, like vim's visual mode |
 | `clear` | `Escape` | Drop the range, or leave visual mode |
+| `goto_reply` | `g` | Jump to the message it replies to |
 | `exit` | `Ctrl+_` | Leave visual mode |
 
 #### `modal`: Popups and lists
